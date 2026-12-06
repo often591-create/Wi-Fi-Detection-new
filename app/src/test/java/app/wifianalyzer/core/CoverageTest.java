@@ -1,0 +1,97 @@
+package app.wifianalyzer.core;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.Test;
+
+public class CoverageTest {
+    /** A 20 m × 10 m floor: strong on the left, weak on the right. */
+    private static List<Idw.Point> leftStrong() {
+        return Arrays.asList(new Idw.Point(0.1, 0.5, -42), new Idw.Point(0.3, 0.3, -52), new Idw.Point(0.3, 0.7, -55),
+                new Idw.Point(0.5, 0.5, -63), new Idw.Point(0.7, 0.3, -72), new Idw.Point(0.9, 0.5, -82),
+                new Idw.Point(0.7, 0.7, -74));
+    }
+
+    @Test public void scaleFromTwoPoints() {
+        // Plan 2:1; two points half the width apart are 10 m apart → the plan is 20 m wide.
+        assertEquals(20, Coverage.widthFromTwoPoints(0.25, 0.5, 0.75, 0.5, 2, 10), 1e-9);
+        // Vertical: half the height (= a quarter of the width at 2:1) is 5 m → 20 m wide.
+        assertEquals(20, Coverage.widthFromTwoPoints(0.5, 0.25, 0.5, 0.75, 2, 5), 1e-9);
+        assertEquals(0, Coverage.widthFromTwoPoints(0.5, 0.5, 0.5, 0.5, 2, 5), 0);
+    }
+
+    @Test public void gridAndStats() {
+        Coverage.Grid g = Coverage.grid(leftStrong(), 2, 20);
+        assertEquals(Coverage.COLS, g.cols);
+        assertEquals(60, g.rows);
+        assertEquals(20.0 / 120 * 10.0 / 60, g.cellM2(), 1e-9);
+        Coverage.Stats s = Coverage.stats(g, null, Coverage.TARGET);
+        assertTrue(s.cells > 0);
+        double f = s.fraction();
+        assertTrue("about half passes: " + f, f > 0.3 && f < 0.8);
+        assertTrue(s.worst <= -80);
+        // Without a scale the reach falls back to plan heights.
+        assertEquals(Coverage.REACH_PLAN, Coverage.reach(2, 0), 0);
+        assertEquals(0.7, Coverage.reach(2, 20), 1e-9);
+    }
+
+    @Test public void weakZoneAndSuggestion() {
+        Coverage.Grid g = Coverage.grid(leftStrong(), 2, 20);
+        List<Coverage.Zone> zones = Coverage.weakZones(g, Coverage.TARGET, 0.02);
+        assertEquals(1, zones.size());
+        Coverage.Zone z = zones.get(0);
+        assertTrue("zone on the right: " + z.x, z.x > 0.6);
+        Coverage.suggest(g, z);
+        assertTrue(z.hasNode());
+        // The node sits between the strong side and the zone, where the signal still carries.
+        assertTrue("node between: " + z.nodeX, z.nodeX > z.fromX && z.nodeX < z.x);
+        assertTrue("node connected: " + z.nodeValue, z.nodeValue >= Coverage.BACKHAUL - 6);
+    }
+
+    @Test public void allGoodHasNoZones() {
+        List<Idw.Point> p = Arrays.asList(new Idw.Point(0.2, 0.2, -45), new Idw.Point(0.8, 0.8, -50), new Idw.Point(0.5, 0.5, -48));
+        Coverage.Grid g = Coverage.grid(p, 1, 0);
+        assertTrue(Coverage.weakZones(g, Coverage.TARGET, 0.02).isEmpty());
+        assertEquals(1.0, Coverage.stats(g, null, Coverage.TARGET).fraction(), 0);
+    }
+
+    @Test public void tinyZoneIgnored() {
+        List<Idw.Point> p = new ArrayList<>();
+        for (int i = 0; i < 10; i++) p.add(new Idw.Point(0.05 + i * 0.1, 0.5, -48));
+        p.add(new Idw.Point(0.97, 0.97, -85));
+        Coverage.Grid g = Coverage.grid(p, 1, 0);
+        assertTrue(Coverage.weakZones(g, Coverage.TARGET, 0.2).isEmpty());
+    }
+
+    @Test public void beforeAfter() {
+        Coverage.Grid before = Coverage.grid(leftStrong(), 2, 20);
+        List<Idw.Point> fixed = new ArrayList<>();
+        for (Idw.Point p : leftStrong()) fixed.add(new Idw.Point(p.x, p.y, Math.max(p.value, -60)));
+        Coverage.Grid after = Coverage.grid(fixed, 2, 20);
+        Coverage.Stats a = Coverage.stats(after, before, Coverage.TARGET), b = Coverage.stats(before, after, Coverage.TARGET);
+        assertEquals(a.cells, b.cells);
+        assertEquals(1.0, a.fraction(), 0);
+        assertTrue(b.fraction() < 0.8);
+        assertTrue(Coverage.weakZones(after, Coverage.TARGET, 0.02).isEmpty());
+    }
+
+    @Test public void pairsByNameThenPosition() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("客廳", 0.2, 0.2, -50),
+                new Coverage.Mark("主臥", 0.8, 0.8, -80), new Coverage.Mark("點3", 0.5, 0.5, -70));
+        List<Coverage.Mark> after = Arrays.asList(new Coverage.Mark("主臥", 0.8, 0.8, -60),
+                new Coverage.Mark("走廊", 0.51, 0.52, -58), new Coverage.Mark("陽台", 0.95, 0.05, -66));
+        List<Coverage.Pair> p = Coverage.pairs(before, after, 1, 0.08);
+        assertEquals(2, p.size());
+        assertEquals("主臥", p.get(0).name);
+        assertEquals(-80, p.get(0).before, 0);
+        assertEquals(-60, p.get(0).after, 0);
+        assertEquals("走廊", p.get(1).name);
+        assertEquals(-70, p.get(1).before, 0);
+        assertFalse(p.get(1).before == p.get(1).after);
+    }
+}

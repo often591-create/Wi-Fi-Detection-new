@@ -1,0 +1,716 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default language: English. Chinese lives in values-b+zh+Hant (Traditional, Taiwan) and is converted by tools/gen_zh_cn.py. -->
+<resources>
+    <string name="app_name">WiFi Analyzer</string>
+
+    <!-- common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="continue_">Continue</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="rename">Rename</string>
+    <string name="back">Back</string>
+    <string name="error">Something went wrong</string>
+    <string name="share">Share</string>
+    <string name="saved">Saved.</string>
+    <string name="save_failed">Could not save. Try another location.</string>
+    <string name="no_picker">This phone has no file picker.</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="failed">Failed</string>
+    <string name="unknown">Unknown</string>
+    <string name="unreachable">Unreachable</string>
+    <string name="not_provided">Not provided by the system</string>
+    <string name="not_connected">Not connected to Wi-Fi</string>
+    <string name="not_measured">Not measured</string>
+    <string name="no_answer">No reply</string>
+    <string name="hidden_name">(name hidden)</string>
+    <string name="comma">", "</string>
+    <string name="advice_prefix">"Tip: "</string>
+    <string name="permission_title">Permission needed</string>
+    <string name="in_progress">In progress</string>
+    <string name="router">Router</string>
+    <string name="this_phone">This phone</string>
+    <string-array name="levels">
+        <item>Excellent</item>
+        <item>Good</item>
+        <item>Fair</item>
+        <item>Weak</item>
+        <item>Very poor</item>
+    </string-array>
+
+    <!-- tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_wifi">Wi-Fi</string>
+    <string name="tab_survey">Survey</string>
+    <string name="tab_cell">Mobile</string>
+    <string name="tab_tools">Tools</string>
+
+    <!-- notification channels -->
+    <string name="ch_monitor">Lag monitor status</string>
+    <string name="ch_alert">Lag alerts</string>
+    <string name="ch_record">Signal recording</string>
+    <string name="ch_observe">In-use analysis</string>
+    <string name="ch_download">Download progress</string>
+    <string name="ch_done">Finished</string>
+
+    <!-- permissions -->
+    <string name="why_location">Android requires the precise location permission to read Wi-Fi scan results, network names and MAC addresses. This app does not record or upload your location.</string>
+    <string name="why_cell">Reading cell towers and mobile signal needs the phone and precise location permissions (an Android rule). The data stays on this phone.</string>
+    <string name="why_monitor">Background monitoring needs the notification permission to alert you, and precise location to tell which router or mesh node you are on.</string>
+    <string name="why_record">While recording, progress is shown in a notification, and precise location is needed to note which cell tower or router you are connected to.</string>
+    <string name="why_observe">Progress is shown in a notification during the analysis; you can finish it from there at any time.</string>
+    <string name="why_download_notify">Allow notifications to see download progress and completion in the background.</string>
+
+    <!-- home -->
+    <string name="ring_idle">Tap the button below for a check-up</string>
+    <string name="ring_problem">Problems found</string>
+    <string name="ring_good">All good</string>
+    <string name="ring_ok">Mostly fine, room to improve</string>
+    <string name="diagnose">One-tap diagnosis: why is it slow?</string>
+    <string name="diagnose_again">Diagnose again</string>
+    <string name="diagnosing">Diagnosing, about 10 seconds (up to a minute on a bad network)…</string>
+    <string name="diagnosing_short">Checking the network and the phone</string>
+    <string name="diagnose_failed">Diagnosis failed: %1$s</string>
+    <string name="now_line">Now: %1$s  %2$d dBm (%3$s)  %4$d Mbps  channel %5$d</string>
+    <string name="main_cause">Main cause of lag: %1$s</string>
+    <string name="no_cause">No obvious cause of lag found</string>
+    <string name="no_cause_hint">If only one app is slow, it is usually that app or its server. Diagnosing while the lag happens is more accurate.</string>
+    <string name="prefix_network">"Network: "</string>
+    <string name="prefix_phone">"Phone: "</string>
+    <string name="diag_net_title">Network measurements</string>
+    <string name="diag_phone_title">Phone measurements</string>
+    <string name="diag_net">Signal: %1$d dBm  Link speed: %2$d Mbps\nTo router: %3$s\nTo internet: %4$s\nDNS lookup: %5$s\nStronger networks on the same channel: %6$s</string>
+    <string name="diag_router_tcp">Router TCP reply: %1$s</string>
+    <string name="diag_phone">Battery temperature: %1$s\nThermal status: %2$s\nBattery saver: %3$s\nFree memory: %4$s\nFree storage: %5$s\nCPU frequency limit: %6$s\nMemory used by this app: %7$d MB\n\nAndroid does not let apps read overall CPU usage or other apps\' memory.</string>
+    <string name="measure">%1$s, jitter %2$s, loss %3$s</string>
+    <string name="samples_suffix">" (%1$d samples)"</string>
+    <string name="no_scan_data">No scan data (scan on the Wi-Fi tab first)</string>
+    <string name="score_line">Diagnosis score %1$d</string>
+    <string name="share_report">Share diagnosis report</string>
+    <string name="monitor_card">Lag alerts</string>
+    <string name="monitor_start">Start background monitor</string>
+    <string name="monitor_stop">Stop background monitor</string>
+    <string name="monitor_off">When on, the app keeps checking in the background and notifies you when Wi-Fi slows down, at most once every 3 minutes.</string>
+    <string name="monitor_last">Last check: %1$s</string>
+    <string name="monitor_precise">Check every minute with the screen off too (uses more battery)</string>
+    <string name="monitor_note">With the screen off, Android stretches background checks (up to about every 10 minutes). Gaps in the chart below are periods without checks, not periods without problems.</string>
+    <string name="battery_exempt">Don\'t restrict this app\'s battery use</string>
+    <string name="battery_vendor">Some brands (Xiaomi, OPPO, vivo, Huawei and others) have their own background management. In system settings:\n1. Battery → allow background activity for this app\n2. Turn on auto-start\n3. Lock this app in the recent apps screen\nMenu names differ between models.</string>
+    <string name="need_notifications">Allow notifications to receive alerts.</string>
+    <string name="trend_title">Internet latency, last 24 hours (red = lag detected)</string>
+    <string name="trend_empty">No monitor data yet</string>
+    <string name="trend_note">%1$d checks, %2$d with lag, %3$d gaps longer than 10 minutes</string>
+    <string name="recent_alerts">Recent lag alerts</string>
+    <string name="no_alerts">No alerts yet</string>
+    <string name="open_history">History</string>
+
+    <!-- monitor service -->
+    <string name="monitor_title">Monitoring Wi-Fi for lag</string>
+    <string name="monitor_running">You will be alerted when it slows down</string>
+    <string name="monitor_refused">The system refused to start the background monitor</string>
+    <string name="monitor_first">Running the first check…</string>
+    <string name="monitor_error">Check failed: %1$s</string>
+    <string name="monitor_paused_download">Download mode is running; lag checks paused</string>
+    <string name="monitor_no_wifi">%1$s No Wi-Fi, checks paused</string>
+    <string name="monitor_bad">%1$s Problem: %2$s</string>
+    <string name="monitor_ok">%1$s OK (internet %2$s)</string>
+    <string name="alert_title">Wi-Fi lag: %1$s</string>
+    <string name="stop_monitor">Stop monitoring</string>
+
+    <!-- findings: titles -->
+    <string name="f_no_wifi">Not connected to Wi-Fi</string>
+    <string name="f_weak_signal">Wi-Fi signal too weak</string>
+    <string name="f_router_unstable">The phone-to-router link is unstable (Wi-Fi or router)</string>
+    <string name="f_router_slow_ping">The router answers ping slowly, but the connection itself is fine</string>
+    <string name="f_no_internet_unknown">No internet (cannot tell which part yet)</string>
+    <string name="f_no_internet">No internet</string>
+    <string name="f_no_internet_isp">Internet down (modem or provider)</string>
+    <string name="f_ext_slow">High internet latency or packet loss</string>
+    <string name="f_bypassed">The phone is not using this Wi-Fi for internet</string>
+    <string name="f_dns_fail">DNS lookups fail</string>
+    <string name="f_dns_slow">DNS lookups are slow</string>
+    <string name="f_link_drop">Link speed dropped sharply</string>
+    <string name="f_crowded">Crowded Wi-Fi channel</string>
+    <string name="f_hot">Phone is hot and may be throttling</string>
+    <string name="f_low_memory">Phone is low on memory</string>
+    <string name="f_low_storage">Storage is almost full</string>
+    <string name="f_power_save">Battery saver limits performance</string>
+    <string name="f_cpu_cap">CPU maximum frequency is limited</string>
+    <string name="f_too_short">Observed too briefly to conclude</string>
+    <string name="f_dropped">Wi-Fi disconnected during the session</string>
+    <string name="f_weak_time">Signal was weak for a long time</string>
+    <string name="f_router_leg">The problem is between the phone and the router</string>
+    <string name="f_ext_loss">Packet loss between the router and the internet</string>
+    <string name="f_ext_high">The internet connection itself has high latency</string>
+    <string name="f_bufferbloat">Bandwidth saturated during downloads, latency shot up</string>
+    <string name="f_low_link">Low link speed between phone and router</string>
+    <string name="f_source_limit">Wi-Fi has headroom; the download source may be the slow part</string>
+    <string name="f_no_download">No download was seen this time</string>
+    <string name="f_roaming_gap">Too long offline when switching router or mesh node</string>
+
+    <!-- findings: details -->
+    <string name="d_no_wifi">Using mobile data or no network</string>
+    <string name="d_now_dbm">Now %1$d dBm</string>
+    <string name="d_loss_latency_jitter">Loss %1$s, latency %2$s, jitter %3$s</string>
+    <string name="d_loss">Loss %1$s</string>
+    <string name="d_latency">Latency %1$s</string>
+    <string name="d_router_slow_ping">Ping loss %1$s, latency %2$s, but a TCP connection takes only %3$s</string>
+    <string name="d_no_internet_isp">The router answers, but no outside address can be reached</string>
+    <string name="d_no_internet">No outside address can be reached</string>
+    <string name="d_bypassed">The phone\'s default network is mobile data or another network</string>
+    <string name="d_dns_fail">Web addresses cannot be turned into IP addresses</string>
+    <string name="d_average">Average %1$s</string>
+    <string name="d_link_drop">%1$d Mbps (usually about %2$d Mbps)</string>
+    <string name="d_crowded">%1$d stronger nearby networks overlap your channel</string>
+    <string name="d_crowded_time">About %1$d stronger networks overlap</string>
+    <string name="d_battery">Battery %1$s°C</string>
+    <string name="d_thermal">System thermal level %1$d</string>
+    <string name="d_hot_time">The system reported overheating several times</string>
+    <string name="d_free">About %1$s free</string>
+    <string name="d_free_gb">%1$s GB left</string>
+    <string name="d_power_save">Battery saver is on</string>
+    <string name="d_saving_time">May limit background downloads</string>
+    <string name="d_cpu_cap">The limit is about %1$s of the hardware maximum</string>
+    <string name="d_too_short">Only %1$d samples</string>
+    <string name="d_dropped">%2$d of %1$d samples were not connected</string>
+    <string name="d_weak_time">%1$s of the time below -72 dBm</string>
+    <string name="d_router_leg">Loss %1$s, latency idle %2$s / downloading %3$s</string>
+    <string name="d_ext_high">%1$s even without downloads</string>
+    <string name="d_bufferbloat">Internet latency rose from %1$s to %2$s</string>
+    <string name="d_mbps">About %1$d Mbps</string>
+    <string name="d_source_limit">Downloads averaged %1$s without a clear rise in latency</string>
+    <string name="d_no_download">Cannot compare against downloading</string>
+    <string name="d_roaming_gap">%1$d switches, longest gap %2$s s</string>
+
+    <!-- findings: advice -->
+    <string name="a_no_wifi">Connect to Wi-Fi and diagnose again; if you use mobile data, check the signal on the Mobile tab</string>
+    <string name="a_weak">Move closer to the router and through fewer walls; if one place is always weak, add a mesh node or extender (find dead spots with the Survey tab)</string>
+    <string name="a_router">Restart the router; use 5 GHz; keep the router away from microwaves and metal cabinets; pick a quieter channel on the Wi-Fi tab</string>
+    <string name="a_router_slow_ping">Many routers answer ping last. This usually does not affect browsing and needs no action</string>
+    <string name="a_no_internet">Check the modem lights and restart it; if it still fails, contact your internet provider</string>
+    <string name="a_ext_slow">Check whether someone is downloading or uploading heavily; test again at another time, and report it to your provider if it keeps happening</string>
+    <string name="a_bypassed">Check whether this Wi-Fi needs a sign-in page, or turn Wi-Fi off and on</string>
+    <string name="a_dns">Set the DNS on the router or phone to 1.1.1.1 or 8.8.8.8; turn off Private DNS and try again (compare DNS servers on the Tools tab)</string>
+    <string name="a_link">Move closer to the router and reconnect Wi-Fi; an old router may simply be at its limit</string>
+    <string name="a_crowded">See the suggested channel on the Wi-Fi tab and change it in the router settings, or use 5 GHz</string>
+    <string name="a_hot">Stop charging and heavy games, remove the case, and let it cool for a few minutes</string>
+    <string name="a_memory">Close apps you are not using; restart the phone</string>
+    <string name="a_storage">Clear videos, chat caches and unused apps, keeping at least a tenth free</string>
+    <string name="a_power_save">Turn battery saver off for a moment and compare</string>
+    <string name="a_cpu">Check power-saving or performance mode settings; let the phone cool down if it is hot</string>
+    <string name="a_too_short">Observe for at least a minute while using the phone as usual</string>
+    <string name="a_dropped">Try again closer to the router; if other devices drop too, restart the router</string>
+    <string name="a_ext_loss">Restart the modem; report it to your provider if it keeps happening</string>
+    <string name="a_ext_high">Check again at another time; tell your provider if it stays high</string>
+    <string name="a_bufferbloat">Browsing and games stutter at times like this. Pause downloads on other devices; turn on QoS or Smart Queue (SQM) if the router has it</string>
+    <string name="a_source_limit">Compare with another download source or time; if it is always this speed, it may be your plan\'s limit</string>
+    <string name="a_no_download">To check slow downloads, start observing and then begin the download</string>
+    <string name="a_roaming_gap">Mesh nodes overlap too little or the backhaul is weak: move nodes closer, turn on 802.11k/v/r (fast roaming), and give all nodes the same name and password</string>
+
+    <!-- Wi-Fi page -->
+    <string name="connected_card">Current connection</string>
+    <string name="conn_link">Link speed %1$d Mbps (up %2$s / down %3$s)</string>
+    <string name="conn_channel">%1$d MHz  channel %2$d  width %3$s MHz</string>
+    <string name="conn_ip">Phone IP: %1$s/%2$s</string>
+    <string name="conn_gateway">Router: %1$s</string>
+    <string name="conn_dns">DNS: %1$s</string>
+    <string name="conn_bssid">Router MAC (BSSID): %1$s</string>
+    <string name="need_location_for_name">Without location permission, or with location off, Android hides the Wi-Fi name and MAC.</string>
+    <string name="channels_card">Channels and advice</string>
+    <string name="include_dfs">Include DFS channels (52–144, may pause for radar)</string>
+    <string name="advice_head">%1$d networks in this band (green is yours)</string>
+    <string name="advice_width">Suggested width: %1$d MHz (the more crowded, the narrower)</string>
+    <string name="advice_channel">Channel %1$d</string>
+    <string name="dfs_tag">" (DFS)"</string>
+    <string name="advice_move">Your channel is clearly more crowded than the suggested one; you can change it in the router settings.</string>
+    <string name="advice_stay">Your channel has little interference; no need to change it.</string>
+    <string name="advice_note">Estimated from the width and strength of nearby networks; does not include non-Wi-Fi interference such as Bluetooth or microwaves. Available channels vary by country.</string>
+    <string name="dfs_note">This is a DFS channel: when radar is detected the router must switch channels, dropping the connection for about a minute.</string>
+    <string name="security_card">Security check</string>
+    <string name="sec_own">Your network: %1$s</string>
+    <string name="sec_own_ok">Encryption is good.</string>
+    <string name="sec_nearby">%1$d nearby networks: open (no password) %2$d, old encryption %3$d, WPS on %4$d</string>
+    <string name="sec_twin">Networks named \"%1$s\" are partly encrypted and partly open; one may be fake. Check before connecting.</string>
+    <string name="sec_label">Encryption: %1$s</string>
+    <string name="sec_open">Open (no password)</string>
+    <string name="sec_owe">Enhanced Open</string>
+    <string name="sec_enterprise">Enterprise</string>
+    <string name="issue_open">No password: people nearby can see your traffic.</string>
+    <string name="issue_wep">WEP can be cracked in minutes. Use WPA2 or WPA3.</string>
+    <string name="issue_legacy">WPA or TKIP only: insecure, and it limits speed to 54 Mbps.</string>
+    <string name="issue_wps">WPS is on: many routers\' WPS PINs are easy to brute-force. Turn it off in the router settings.</string>
+    <string name="issue_no_wpa3">WPA2 only: fine to use; if the router supports it, WPA2/WPA3 mixed mode protects better against password guessing.</string>
+    <string name="issue_twin">Networks with the same name use different encryption; one may be fake.</string>
+    <string name="networks_card">Nearby Wi-Fi</string>
+    <string name="rescan">Scan again</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="scan_need_permission">Scanning needs the precise location permission (an Android rule). Turn it on in Settings → Apps → WiFi Analyzer → Permissions.</string>
+    <string name="scan_wifi_off">Wi-Fi is off.</string>
+    <string name="scan_location_off">Turn on location, otherwise the system returns no scan results.</string>
+    <string name="scan_found">%1$d networks found</string>
+    <string name="pdf_whole_area">Whole area</string>
+    <string name="scan_live">Live scanning (a new scan starts as soon as the last one answers, at most once a second; most phones take 2–4 s per scan)</string>
+    <string name="scan_limited">Scanning about every 30 seconds (system limit). For live scanning: Developer options → turn off Wi-Fi scan throttling.</string>
+    <string name="open_dev_options">Open developer options</string>
+    <string name="dev_options_hidden">Tap the build number 7 times in About phone to enable developer options first.</string>
+    <string name="scan_age">", updated %1$d s ago"</string>
+    <string name="net_row">Ch %1$d  %2$d MHz%3$s  %4$s\n%5$s</string>
+
+    <!-- survey -->
+    <string name="survey_setup">Survey setup</string>
+    <string name="site_hint">Client / project name, e.g. Acme Ltd (use the same name for every floor)</string>
+    <string name="plan_none">No floor plan (optional; text marks work too)</string>
+    <string name="plan_pick">Choose a floor plan (picture or PDF drawing)</string>
+    <string name="plan_set">Floor plan set: while recording, Mark position opens it so you can tap where you stand.</string>
+    <string name="plan_bad">This file cannot be read (the picture or PDF may be damaged or password-protected).</string>
+    <string name="survey_how">How: tap Start recording and walk around with the phone. In each room or corner, stand still for 5 seconds and tap Mark position. Recording continues in the background; afterwards you can create a PDF report.</string>
+    <string name="survey_live">Live signal</string>
+    <string name="survey_stats">Recorded %1$s  min %2$s / avg %3$s / max %4$s dBm</string>
+    <string name="survey_idle">Not recording yet</string>
+    <string name="not_recording">Not recording</string>
+    <string name="record_start">Start recording</string>
+    <string name="record_stop">Stop recording</string>
+    <string name="mark_point">Mark position</string>
+    <string name="mark_title">Mark position (last 5 s average %1$d dBm)</string>
+    <string name="mark_hint">e.g. bedroom, kitchen, 2F stairs</string>
+    <string name="mark_default">Mark</string>
+    <string name="mark_point_n">Point %1$d</string>
+    <string name="roams_title">Router / mesh node switches</string>
+    <string name="roam_line">%1$s  %2$s → %3$s  offline %4$s s (%5$d → %6$d dBm)</string>
+    <string name="no_roams">No router switches while recording.</string>
+    <string name="survey_recent">Recent surveys</string>
+    <string name="no_sessions">No recordings yet.</string>
+
+    <!-- record service -->
+    <string name="record_title">Recording signal</string>
+    <string name="record_starting">Starting…</string>
+    <string name="record_progress">Recorded %1$s  now %2$s</string>
+    <string name="stop_record">Stop recording</string>
+
+    <!-- floor plan -->
+    <string name="floor_plan">Floor plan</string>
+    <string name="plan_tap">Tap where you are standing on the plan to record the signal there.</string>
+    <string name="plan_live">Last 5 s average: %1$s dBm %2$s  Tap the plan to mark</string>
+    <string name="plan_review">Tap a mark to see or delete it. Green = good, yellow = fair, red = poor.</string>
+    <string name="plan_missing">The floor plan of this survey is missing (none was chosen, or it was deleted).</string>
+    <string name="plan_heat">Show signal map (estimated from marks)</string>
+    <string name="delete_point">Delete this mark</string>
+
+    <!-- cell -->
+    <string name="sim_n">SIM %1$d</string>
+    <string name="cell_operator">Carrier</string>
+    <string name="cell_serving">Serving cell</string>
+    <string name="cell_signal">Signal strength (curve is RSRP)</string>
+    <string name="cell_neighbours">Neighbour cells (may be shared by both SIMs)</string>
+    <string name="cell_waiting">Reading…</string>
+    <string name="cell_no_sim">No active SIM in this slot</string>
+    <string name="cell_failed">Could not read; try again later</string>
+    <string name="cell_operator_text">SIM carrier: %1$s\nCurrent network: %2$s\nMCC: %3$s  MNC: %4$s</string>
+    <string name="cell_data_type">Data network: %1$s</string>
+    <string name="cell_no_serving">The system returned no serving cell for this SIM</string>
+    <string name="cell_type">Cell type: %1$s</string>
+    <string name="cell_band">Band: %1$s</string>
+    <string name="cell_freq">Downlink / uplink: %1$s</string>
+    <string name="cell_freq_dl">Downlink: %1$s</string>
+    <string name="cell_bandwidth">Bandwidth: %1$d MHz</string>
+    <string name="cell_location">Location: %1$s (%2$d min ago)</string>
+    <string name="cell_age">Cell data is %1$s s old</string>
+    <string name="cell_old_android">Android 9 and earlier cannot request fresh readings; values may be cached.</string>
+    <string name="cell_signal_text">RSSI %1$s  RSRP %2$s  RSRQ %3$s  SINR %4$s</string>
+    <string name="cell_no_neighbours">None reported by the system</string>
+    <string name="cell_channel_short">ARFCN</string>
+    <string name="rsrp_legend">RSRP: excellent ≥ -80 | good -81 to -90 | fair -91 to -100 | weak -101 to -110 | very poor ≤ -111</string>
+    <string name="record_cell">Record this SIM</string>
+    <string name="share_state">Share current status</string>
+    <string name="net_nr_sa">5G (standalone, SA)</string>
+    <string name="net_nr_nsa">5G (non-standalone, NSA, LTE + NR)</string>
+    <string name="op_cht">Chunghwa Telecom</string>
+    <string name="op_twm">Taiwan Mobile</string>
+    <string name="op_twm_tstar">Taiwan Mobile (formerly T Star)</string>
+    <string name="op_fet">Far EasTone</string>
+    <string name="op_fet_aptg">Far EasTone (formerly APTG)</string>
+
+    <!-- tools -->
+    <string name="observe_card">In-use analysis</string>
+    <string name="observe_how">After starting, switch to other apps and use them as usual (downloads, videos, games). Only tiny test packets are sent: no speed test, no bandwidth taken. Come back after it lags to see which part caused it. Up to 10 minutes.</string>
+    <string name="observe_start">Start observing</string>
+    <string name="observe_finish">Finish and show result</string>
+    <string name="observe_none">No analysis yet.</string>
+    <string name="observe_running">Observing the network</string>
+    <string name="observe_running_text">Use your phone as usual, up to 10 minutes</string>
+    <string name="observe_refused">The system refused to start observing</string>
+    <string name="observe_starting">Starting to sample…</string>
+    <string name="observe_live">Observed %1$d s  download %2$s</string>
+    <string name="observe_live_wifi">Signal %1$d dBm  router %2$s  internet %3$s</string>
+    <string name="observe_error">Observing failed: %1$s</string>
+    <string name="observe_done">Analysis finished</string>
+    <string name="observe_done_text">Tap to see the result</string>
+    <string name="main_problem">Main problem: %1$s</string>
+    <string name="no_problem">No obvious network problem found</string>
+    <string name="observe_samples">Observed %1$d s, %2$d samples</string>
+    <string name="low_confidence">" (few samples; treat as a hint)"</string>
+    <string name="observe_down">Download speed: %1$s</string>
+    <string name="no_download_seen">No download seen</string>
+    <string name="avg_peak">Average while downloading %1$s, peak %2$s</string>
+    <string name="observe_router">Latency to router: %1$s</string>
+    <string name="observe_ext">Latency to internet: %1$s</string>
+    <string name="idle_busy">idle %1$s / downloading %2$s</string>
+    <string name="router_silent">Router does not answer tests</string>
+    <string name="observe_signal">Signal: %1$d to %2$d dBm</string>
+    <string name="observe_roams">%1$d router switches</string>
+    <string name="share_result">Share result</string>
+    <string name="tools_card">Network tools</string>
+    <string name="tools_hint">Results appear here.</string>
+    <string name="tool_ping">Ping</string>
+    <string name="tool_trace">Traceroute</string>
+    <string name="tool_dns">DNS compare</string>
+    <string name="tool_port">Port check</string>
+    <string name="tool_mtu">MTU test</string>
+    <string name="tool_ipv6">IPv6 check</string>
+    <string name="tool_speed">Speed test (uses data)</string>
+    <string name="tool_error">Error: %1$s</string>
+    <string name="tool_cannot_run">This phone cannot run this test.</string>
+    <string name="host_hint">Address or IP, e.g. 1.1.1.1</string>
+    <string name="trace_note">* means that hop did not reply (common, not necessarily a fault).</string>
+    <string name="dns_current">current</string>
+    <string name="dns_fails">%1$d failures</string>
+    <string name="dns_best">Fastest here: %1$s (%2$s).</string>
+    <string name="dns_note">Differences under 20 ms are not noticeable; only change DNS if the current one is clearly slow or often fails.</string>
+    <string name="port_open">Port open, connected in %1$s</string>
+    <string name="port_closed">Port closed (host answered but refused)</string>
+    <string name="port_filtered">No reply (blocked by a firewall or no such host)</string>
+    <string name="mtu_result">Largest unfragmented packet: %1$d bytes</string>
+    <string name="mtu_low">Below 1500: the line may use PPPoE or a VPN. Normal browsing is unaffected; if some sites will not load, set the router\'s MTU to this number.</string>
+    <string name="mtu_unknown">This phone\'s ping cannot test MTU, or the target does not reply.</string>
+    <string name="ipv6_addr">Phone IPv6: %1$s</string>
+    <string name="ipv6_no_addr">No public IPv6 address</string>
+    <string name="ipv6_ok">IPv6 works.</string>
+    <string name="ipv6_none">IPv6 does not work (most sites still work over IPv4).</string>
+    <string name="speed_warn">Downloads from and uploads to %1$s for about 18 seconds; on fibre this can use several hundred MB.</string>
+    <string name="speed_warn_metered">⚠ You are on a metered network (mobile data); a speed test uses a lot of data!\n\nDownloads from and uploads to %1$s for about 18 seconds.</string>
+    <string name="speed_latency">Measuring idle latency…</string>
+    <string name="speed_down">Download test…</string>
+    <string name="speed_up">Upload test…</string>
+    <string name="speed_failed">Cannot reach the speed test server.</string>
+    <string name="speed_result">Idle latency %1$s\nDownload %2$s (latency while downloading %3$s)\nUpload %4$s (latency while uploading %5$s)\nData used about %6$s</string>
+    <string name="speed_bloat">Latency rose more than 100 ms while downloading: things lag when the line is full. Turn on QoS/SQM if the router has it.</string>
+    <string name="devices_card">Devices on this network</string>
+    <string name="devices_scan">Scan for devices</string>
+    <string name="devices_note">Sleeping devices or devices with a firewall may not show up. Android does not let apps read other devices\' MAC addresses, so devices are identified by IP and name; tap one to name it. Only scan networks you are allowed to use.</string>
+    <string name="devices_range">Scanning %1$s1–254, about 10–30 seconds…</string>
+    <string name="devices_found">%1$d found</string>
+    <string name="devices_summary">%1$d devices on record, %2$d new this time</string>
+    <string name="new_device">new</string>
+    <string name="not_seen_today">not seen today</string>
+    <string name="device_label">Name %1$s</string>
+    <string name="device_label_hint">e.g. living room TV</string>
+    <string name="connect_wifi_first">Connect to Wi-Fi first.</string>
+    <string name="more_card">More</string>
+    <string name="download_mode">Download mode (large files, many connections)</string>
+    <string name="low_latency">Low-latency mode</string>
+    <string name="low_latency_note">Keeps Wi-Fi from power saving for steadier latency. It does not add speed and only works while this app is on screen with the screen on.</string>
+    <string name="settings">Settings and backup</string>
+    <string name="about">About</string>
+
+    <!-- download -->
+    <string name="dl_title">Download mode</string>
+    <string name="dl_intro">Paste a direct download link to a large file to download it over several connections at once. It continues with the screen off or in other apps; if the network drops, it waits up to 30 minutes and resumes automatically.</string>
+    <string name="dl_paste">Paste from clipboard</string>
+    <string name="dl_hash_hint">SHA-256 (optional, checked when done)</string>
+    <string name="dl_threads">Connections (more is not always faster)</string>
+    <string name="dl_threads_n">%1$d</string>
+    <string name="dl_metered">Allow mobile data (uses a lot of data)</string>
+    <string name="dl_start">Start download</string>
+    <string name="dl_pause">Pause</string>
+    <string name="dl_resume">Resume</string>
+    <string name="dl_cancel">Cancel and delete the partial file</string>
+    <string name="dl_cancel_confirm">Cancel the download and delete the partial file?</string>
+    <string name="dl_unfinished">Unfinished download: %1$s</string>
+    <string name="dl_need_link">Paste a link starting with http or https</string>
+    <string name="dl_hash_format">SHA-256 must be 64 characters of 0–9 and a–f</string>
+    <string name="dl_checking">Checking the link…</string>
+    <string name="dl_no_wifi_check">No Wi-Fi available (tick mobile data to use it)</string>
+    <string name="dl_unreachable">Cannot reach this link: %1$s</string>
+    <string name="dl_size">Size: %1$s</string>
+    <string name="dl_ranges">Supports multiple connections and resuming</string>
+    <string name="dl_no_ranges">This server does not support ranges: single connection only, and an interruption restarts from the beginning</string>
+    <string name="dl_insecure">⚠ This is an unencrypted http link; the file could be altered on the way. For important files, enter the SHA-256 so the app can verify it.</string>
+    <string name="dl_choose">Choose where to save</string>
+    <string name="dl_connecting">Connecting…</string>
+    <string name="dl_refused">The system refused to start the background download</string>
+    <string name="dl_stopping">Stopping…</string>
+    <string name="dl_cancelled">Cancelled; the partial file was deleted</string>
+    <string name="dl_timeout">Reached the system limit of 6 hours of background downloading per day; paused. Open the app and tap Resume to continue.</string>
+    <string name="dl_waiting">Network lost; will resume when it comes back…</string>
+    <string name="dl_gave_up">The network did not come back in 30 minutes; paused. Tap Resume</string>
+    <string name="dl_need_space">Not enough storage; %1$s more needed</string>
+    <string name="dl_hash_bad">Verification failed: SHA-256 does not match (got %1$s); the file may be damaged or altered</string>
+    <string name="dl_hash_ok">", SHA-256 verified"</string>
+    <string name="dl_done">Download finished: %1$s (%2$s)</string>
+    <string name="dl_paused">Paused</string>
+    <string name="dl_can_resume">". Tap Resume"</string>
+    <string name="dl_no_permission">No permission to write to the save location; cancel and choose again</string>
+    <string name="dl_no_wifi">No Wi-Fi available; will continue once connected</string>
+    <string name="dl_failed">Cannot download: %1$s</string>
+    <string name="dl_left">about %1$s left</string>
+    <string name="dl_changed">The file on the server changed; cancel and download again</string>
+    <string name="dl_bad_redirect">The server redirected without an address</string>
+    <string name="dl_redirects">Too many redirects</string>
+    <string name="dl_web_page">This link is a web page, not a file. Copy the direct download link of the file</string>
+    <string name="dl_no_space">Not enough storage</string>
+    <string name="dl_cannot_write">Cannot write the file; save it to the phone\'s internal storage</string>
+    <string name="dl_no_resume">Connection lost and this server cannot resume; start again</string>
+    <string name="dl_status">Server replied %1$s (the link may have expired)</string>
+    <string name="dl_network">The network keeps failing: %1$s</string>
+    <string name="dl_internal">Error: %1$s</string>
+
+    <!-- history and sessions -->
+    <string name="history">History</string>
+    <string name="history_hint">Tap to view and export, long-press to delete.</string>
+    <string name="kind_all">All</string>
+    <string name="kind_wifi">Wi-Fi / survey</string>
+    <string name="kind_cell">Mobile</string>
+    <string name="kind_observe">In-use analysis</string>
+    <string name="kind_diagnose">Diagnosis</string>
+    <string name="kind_speed">Speed test</string>
+    <string name="delete_confirm">Delete this record?</string>
+    <string name="session">Record</string>
+    <string name="stats">Statistics</string>
+    <string name="points">Marks</string>
+    <string name="report">Report</string>
+    <string name="actions">Export and manage</string>
+    <string name="share_summary">Share summary (text)</string>
+    <string name="pdf_report">Create PDF survey report</string>
+    <string name="cell_summary">%1$d samples  RSRP min %2$d / avg %3$d / max %4$d dBm  %5$d cell changes</string>
+
+    <!-- PDF -->
+    <string name="pdf_title">Wi-Fi Site Survey Report</string>
+    <string name="pdf_summary_title">Summary</string>
+    <string name="pdf_summary">%1$d measurements  min %2$d / avg %3$d / max %4$d dBm\n%5$d%% of the time below -72 dBm (weak)  %6$d marks  %7$d router switches</string>
+    <string name="pdf_no_samples">No valid measurements</string>
+    <string name="pdf_heatmap_title">Signal map</string>
+    <string name="pdf_heatmap_note">The map is estimated from the marks by distance weighting and gets less accurate farther from them; uncoloured areas are too far from any measurement to estimate.</string>
+    <string name="pdf_points_title">Measurements by location</string>
+    <string-array name="pdf_points_head">
+        <item>Location</item>
+        <item>Signal</item>
+        <item>Rating</item>
+        <item>Router</item>
+        <item>Channel</item>
+        <item>Speed</item>
+        <item>Time</item>
+    </string-array>
+    <string name="pdf_roaming_title">Router / mesh node switches</string>
+    <string name="pdf_advice_title">Recommendations</string>
+    <string name="pdf_weak_point">\"%1$s\" is weak at %2$d dBm: add a mesh node nearby, or adjust the router position and antennas.</string>
+    <string name="pdf_weak_overall">Signal was weak more than 30 percent of the time: add mesh nodes, or move the router to the middle of the home or office, at least 1 m above the floor.</string>
+    <string name="pdf_slow_roam">Switching nodes dropped the connection for more than 3 seconds: nodes may be too far apart, or fast roaming (802.11k/v/r) is off.</string>
+    <string name="pdf_all_good">Every location is within the usable range; no changes needed.</string>
+    <string name="pdf_scale">Ratings: excellent ≥ -50, good -51 to -60, fair -61 to -70, weak -71 to -80, very poor ≤ -81 dBm. -67 dBm or better is recommended for video calls and games.</string>
+    <string name="pdf_footer">WiFi Analyzer %1$s  page %2$d</string>
+
+    <!-- sharing -->
+    <string name="share_title">Share</string>
+    <string name="share_redact_question">Mask MAC, IP, Wi-Fi names and coordinates first? (You can turn this question off in settings.)</string>
+    <string name="share_masked">Share masked</string>
+    <string name="share_full">Share everything</string>
+
+    <!-- settings -->
+    <string name="set_targets">Internet test targets</string>
+    <string name="set_targets_note">Comma-separated, tried in order. Default: HiNet DNS, Cloudflare, Google.</string>
+    <string name="set_dns">DNS test addresses</string>
+    <string name="set_speed">Speed test server</string>
+    <string name="set_privacy">Privacy and retention</string>
+    <string name="set_redact">Ask whether to mask personal details before sharing</string>
+    <string name="set_keep">Days to keep monitor data</string>
+    <string name="set_keep_value">Monitor data is kept for %1$d days (surveys and recordings are never deleted automatically)</string>
+    <string name="set_backup">Backup and restore</string>
+    <string name="set_backup_note">The backup holds all recordings, surveys, floor plans and monitor data in one zip file. Restore it on your new phone when you switch.</string>
+    <string name="backup_export">Back up</string>
+    <string name="backup_restore">Restore</string>
+    <string name="restore_confirm">Restoring replaces every record on this phone. Continue?</string>
+    <string name="restore_done">Restore finished.</string>
+    <string name="restore_bad">This is not a backup of this app, or it is damaged; your current data is unchanged.</string>
+    <string name="restore_stop_record">Stop recording before restoring.</string>
+
+    <!-- about -->
+    <string name="about_version">Version %1$s (%2$d)\nPhone: %3$s, Android %4$s (API %5$d)</string>
+    <string name="about_changes_title">What is new</string>
+    <string name="about_changes">• Surveys: before/after report, PDF drawings as floor plans, scale, weak zones with suggested spots, phone calibration
+• Language setting: English, Traditional Chinese, Simplified Chinese
+• Simple and professional modes
+• Wired network (USB Ethernet adapter) and a wired / Wi-Fi comparison that shows whether the Wi-Fi or the line is at fault
+• Diagnosis also checks sign-in pages, 2.4 GHz connections and double NAT
+• Survey reports with a cover page, company details and logo, and one report for every floor of a project
+• Live Wi-Fi scanning, live upload and download speed, swipe between tabs
+• Supports Android 8–16</string>
+    <string name="about_privacy_title">Data and privacy</string>
+    <string name="about_privacy">• All measurements stay on this phone. The app uploads nothing and has no ads or tracking.\n• It only connects out for network quality tests (by default 168.95.1.1, 1.1.1.1, 8.8.8.8), DNS test addresses, and speed tests and downloads you start.\n• Location permission is only used so that Android hands over Wi-Fi and cell information; mobile recordings may contain coordinates, which you can mask before sharing.\n• Uninstalling deletes all data; back it up first in Settings and backup.</string>
+    <string name="about_limits_title">Known limits</string>
+    <string name="about_limits">• Android allows 4 Wi-Fi scans per 2 minutes in the foreground and 1 per 30 minutes in the background, unless scan throttling is turned off in developer options.\n• With the screen off, Android may delay background checks to about every 10 minutes.\n• Android does not let apps read other devices\' MAC addresses, so the device list uses IP and name.\n• Speed tests depend on the server and on other traffic at the time; test several times.</string>
+    <!-- wired network, comparison, extra diagnosis checks -->
+    <string name="f_captive">Sign-in required</string>
+    <string name="d_captive">This network wants you to sign in on a web page (e.g. hotel or public Wi-Fi) before you can go online</string>
+    <string name="a_captive">Tap the system notification or open a browser to sign in</string>
+    <string name="f_band_hint">Connected on 2.4 GHz</string>
+    <string name="d_band_hint">The same network on 5/6 GHz is at %1$d dBm and is usually several times faster</string>
+    <string name="a_band_hint">Reconnect in the phone\'s Wi-Fi settings, or give 2.4 GHz and 5 GHz different names on the router and join 5 GHz</string>
+    <string name="f_double_nat">Possibly two routers in a row (double NAT)</string>
+    <string name="d_double_nat">The second hop out is still a home-network address, so both the modem and the router are routing</string>
+    <string name="a_double_nat">Put the modem in bridge mode, or the router in access point mode. Browsing is barely affected, but online games, remote access and cameras may fail to connect</string>
+    <string name="diag_net_wired">Connection: wired\nTo router: %1$s\nTo internet: %2$s\nDNS lookup: %3$s</string>
+    <string name="diag_cgnat">Your public address is shared by the provider (CGNAT): devices at home cannot be reached from outside, and games may report strict NAT</string>
+    <string name="wired_tip_title">Network cable detected</string>
+    <string name="wired_tip">Use Tools → Wired / Wi-Fi comparison to find out whether the problem is the Wi-Fi or the line.</string>
+    <string name="wired_card">Wired network (cable)</string>
+    <string name="wired_none">No network cable detected. Connect one from the router with a USB-C to RJ45 adapter; a few phones do not support wired networks.</string>
+    <string name="wired_status">Interface: %1$s\nIP: %2$s\nGateway: %3$s\nDNS: %4$s\nLink speed: %5$s\nInternet: %6$s</string>
+    <string name="wired_ok">Available</string>
+    <string name="wired_no_internet">Not confirmed yet</string>
+    <string name="wired_note">A cable is not affected by signal or interference. Testing the cable and the Wi-Fi on the same router tells whether the problem is the Wi-Fi or the line behind the router. Use a gigabit (USB 3.0) adapter if you can.</string>
+    <string name="compare_button">Wired / Wi-Fi comparison</string>
+    <string name="compare_need_both">Connect both a network cable and Wi-Fi, preferably to the same router.</string>
+    <string name="compare_plan_title">Subscribed speed (Mbps)</string>
+    <string name="compare_plan_hint">e.g. 500, leave empty if unknown</string>
+    <string name="compare_running">Testing the cable and the Wi-Fi separately, about 1 minute; the line will be busy during the speed tests.</string>
+    <string name="compare_leg_wired">[Cable]</string>
+    <string name="compare_leg_wifi">[Wi-Fi]</string>
+    <string name="compare_leg_line">To router: %1$s\nTo internet: %2$s\nDown %3$s  Up %4$s  Latency under load %5$s</string>
+    <string name="compare_result">Conclusion:</string>
+    <string name="kind_compare">Wired comparison</string>
+    <string name="v_both_down">Neither the cable nor Wi-Fi can go online: the router or the line is at fault. Restart the modem and router, then contact your provider if it still fails.</string>
+    <string name="v_wired_down">The cable cannot go online but Wi-Fi can: check the cable, the adapter, or try another LAN port.</string>
+    <string name="v_wifi_down">Wi-Fi cannot go online but the cable can: the Wi-Fi is at fault. Reconnect, or check the router\'s Wi-Fi settings (device limit, MAC filter).</string>
+    <string name="v_wifi_slower">Wi-Fi is less than half the speed of the cable: Wi-Fi is the bottleneck. Move closer, use 5 GHz, pick a quieter channel, or add a mesh node.</string>
+    <string name="v_wifi_laggy">Wi-Fi latency or loss to the router is clearly worse than the cable: signal, interference, or a busy router radio.</string>
+    <string name="v_wired_slower">The cable is slower than Wi-Fi: usually the adapter (USB 2.0 manages about 100–300 Mbps), the cable, or the router port.</string>
+    <string name="v_wired_100m">The cable is stuck at about 100 Mbps: the cable (maybe only 4 wires or old), the adapter or the router port runs at 100M. Use Cat5e or better and a gigabit adapter.</string>
+    <string name="v_line_slow">Even the cable gets less than half the subscribed speed: the line or modem is at fault, not the Wi-Fi. Test at the modem; if still slow, contact your provider.</string>
+    <string name="v_line_laggy">Even over the cable the internet has high latency or loss: the line or provider is at fault; better Wi-Fi will not help.</string>
+    <string name="v_bloat">Latency jumps when the line is full (bufferbloat): games and video calls stutter while someone downloads or uploads. Turn on QoS/SQM in the router.</string>
+    <string name="v_both_good">Both the cable and Wi-Fi are fine and perform similarly.</string>
+    <string name="floor_hint">Floor or area, e.g. 3F, meeting room</string>
+    <string name="edit_site">Project name</string>
+    <string name="project_report">Whole project report (%1$d floors / areas)</string>
+    <string name="report_card">Report details (printed on the PDF cover)</string>
+    <string name="report_company">Company</string>
+    <string name="report_tech">Surveyed by</string>
+    <string name="report_contact">Contact</string>
+    <string name="report_logo">Choose company logo</string>
+    <string name="report_logo_clear">Remove logo</string>
+    <string name="report_unset">Not set</string>
+    <string name="report_logo_set">Set</string>
+    <string name="report_status">Company: %1$s\nSurveyed by: %2$s\nContact: %3$s\nLogo: %4$s</string>
+    <string name="pdf_cover_meta">Client / project: %1$s\nDate: %2$s\nFloors / areas: %3$d\nSurveyed by: %4$s\nCompany: %5$s\nContact: %6$s\nMeasured with: %7$s</string>
+    <string name="pdf_section_meta">Time: %1$s  Duration: %2$s</string>
+    <string name="pdf_overview_title">Overview</string>
+    <string-array name="pdf_overview_head">
+        <item>Floor / area</item>
+        <item>Marks</item>
+        <item>Average</item>
+        <item>Weakest</item>
+        <item>Pass rate</item>
+        <item>Grade</item>
+    </string-array>
+    <string name="pdf_overall">Overall pass rate %1$d%%, grade: %2$s</string>
+    <string name="pdf_target_note">Pass = signal at a mark of -67 dBm or better, enough for smooth video and voice calls. Grades: A = at least 90 percent pass, B = 75, C = 50, otherwise D.</string>
+    <string name="pdf_top_issues">Locations most in need of improvement</string>
+    <string name="grade_a">A Excellent</string>
+    <string name="grade_b">B Good</string>
+    <string name="grade_c">C Fair</string>
+    <string name="grade_d">D Needs work</string>
+    <string name="grade_none">—</string>
+    <string name="mode_title">Mode</string>
+    <string name="mode_message">Simple: one tap finds why the network lags and what to do, for everyday users.\n\nProfessional: adds site surveys, floor plan reports, ping and traceroute tools and raw measurements, for installers and engineers.\n\nYou can switch later on the Tools tab.</string>
+    <string name="mode_simple">Simple</string>
+    <string name="mode_pro">Professional</string>
+    <string name="mode_now_pro">Professional mode: all tools, surveys and raw data are shown.</string>
+    <string name="mode_now_simple">Simple mode: only diagnosis results and everyday features are shown.</string>
+    <string name="mode_to_simple">Switch to simple mode</string>
+    <string name="mode_to_pro">Switch to professional mode</string>
+    <string name="lang_title">Language / 語言</string>
+    <string name="lang_now">Current: %1$s</string>
+    <!-- 4.1: scale, calibration, weak zones, before/after -->
+    <string name="plan_pdf_page">This PDF has %1$d pages. Which page is the floor plan?</string>
+    <string name="after_suffix">after changes</string>
+    <string name="remeasure_set">Using the floor plan and scale of “%1$s”. When done, the session page can make a before/after report.</string>
+    <string name="plan_zones">Show weak zones and suggested spots</string>
+    <string name="scale_set">Set scale</string>
+    <string name="scale_tap_first">Set scale: tap the first point on the plan (for example one end of a dimensioned line or of a wall)</string>
+    <string name="scale_tap_second">Now tap the second point</string>
+    <string name="scale_distance">Real distance between the points (metres)</string>
+    <string name="scale_distance_hint">e.g. 6.5</string>
+    <string name="scale_bad">That distance does not work. Set it again: the two points must be apart and the distance above 0.</string>
+    <string name="scale_is">Scale: plan about %1$s m wide, %2$s m high</string>
+    <string name="scale_none">No scale set. With a scale, reports show metres and areas, and the map estimates no farther than 7 m from a measured point.</string>
+    <string name="calib_in_survey">Phone calibration %1$s dB applied</string>
+    <string name="is_remeasure">This survey re-measures an earlier one after changes; a before/after report is available.</string>
+    <string name="zone_weak_short">"Weak "</string>
+    <string name="zone_node_short">"Spot "</string>
+    <string name="remeasure">Measure again after changes (same plan, before/after report)</string>
+    <string name="compare_report">Make before/after report</string>
+    <string name="pdf_not_calibrated">" (phone not calibrated)"</string>
+    <string name="pdf_calibrated">" (phone calibrated %1$s dB)"</string>
+    <string name="pdf_plan_size">plan about %1$s m wide</string>
+    <string name="pdf_m2">about %1$d m²</string>
+    <string name="pdf_share">about %1$d%% of the measured area</string>
+    <string name="pdf_area_pass">Estimated area meeting the target: %1$s%2$s</string>
+    <string name="pdf_area_of">" (measured area about %1$d m²)"</string>
+    <string name="pdf_zones_title">Weak zones and suggested spots</string>
+    <string name="pdf_zone">"Weak zone %1$s: %2$s, weakest %3$d dBm. "</string>
+    <string name="pdf_node">Add a mesh node or access point near “Spot %1$s” on the plan; the estimated signal there is %2$s dBm, enough for the new node to stay well connected to the main router%3$s.</string>
+    <string name="pdf_node_far">; about %1$s m from the nearest strong spot</string>
+    <string name="pdf_zones_note">How the spot is chosen: from the nearest strong spot towards the weak zone, as far as the estimated signal stays at -62 dBm or better, so the new node itself has good reception. The estimate knows nothing of walls, floors and furniture; after installing, use “Measure again after changes” to confirm.</string>
+    <string name="pdf_compare_title">Wi-Fi before/after report</string>
+    <string name="pdf_compare_meta">Client / project: %1$s\nFloor / area: %2$s\nBefore: %3$s  %4$s\nAfter: %5$s  %6$s\nSurveyed by: %7$s\nCompany: %8$s\nContact: %9$s</string>
+    <string name="pdf_compare_devices">The two surveys used different phones or calibrations. Each is corrected by its own calibration; uncalibrated phones can differ by 5–10 dB.</string>
+    <string name="pdf_compare_key">Key figures</string>
+    <string-array name="pdf_compare_head">
+        <item>Measure</item>
+        <item>Before</item>
+        <item>After</item>
+        <item>Change</item>
+    </string-array>
+    <string name="cmp_points_pass">Points meeting the target (≥ -67 dBm)</string>
+    <string name="cmp_area_pass">Area meeting target (est.)</string>
+    <string name="cmp_mean">Average at the points</string>
+    <string name="cmp_worst">Weakest point</string>
+    <string name="cmp_zones">Weak zones</string>
+    <string name="cmp_slow_roams">Hand-overs with 3 s or more cut</string>
+    <string name="cmp_verdict_better">Share meeting the target rose from %1$s to %2$s; rating after changes: %3$s.</string>
+    <string name="cmp_verdict_worse">Share meeting the target fell from %1$s to %2$s. Things got worse: check where the new equipment is and how it is set up.</string>
+    <string name="cmp_verdict_same">Little change (%1$s meets the target after changes).</string>
+    <string name="cmp_verdict_none">Too few points to compare.</string>
+    <string name="cmp_area_note">The estimated area only counts where both surveys measured, so extra points in the second survey do not inflate it. Target: estimated signal ≥ -67 dBm, enough for smooth video calls and internet phone calls.</string>
+    <string name="cmp_before_map">Before</string>
+    <string name="cmp_after_map">After</string>
+    <string name="cmp_points_title">Same spots, before and after</string>
+    <string-array name="pdf_compare_points_head">
+        <item>Spot</item>
+        <item>Before</item>
+        <item>After</item>
+        <item>Change</item>
+        <item>Rating after</item>
+    </string-array>
+    <string name="cmp_after_zones">Still to watch after changes</string>
+    <string name="cmp_no_zones">No clear weak zones are left.</string>
+    <string name="calib_card">Phone calibration</string>
+    <string name="calib_how">Two phones can read the same spot 5–10 dB apart. Put this phone next to a reference device (another phone you trust, a Wi-Fi meter or a laptop), enter the reference reading, and the app measures for 6 s and works out the difference. Calibration applies to later surveys only; saved ones stay as they are.</string>
+    <string name="calib_measure">Calibrate against a reference</string>
+    <string name="calib_manual">Enter by hand</string>
+    <string name="calib_manual_hint">e.g. 3 or -4 (dB)</string>
+    <string name="calib_clear">Clear calibration</string>
+    <string name="calib_range">Calibration must be between -20 and +20 dB.</string>
+    <string name="calib_reference_hint">Reading on the reference device, e.g. -58</string>
+    <string name="calib_bad_reference">Enter a dBm value between -110 and -10.</string>
+    <string name="calib_measuring">Measuring; keep the phone still (about 6 s)…</string>
+    <string name="calib_no_wifi">No Wi-Fi signal. Connect to the network you are surveying first.</string>
+    <string name="calib_result">This phone averages %1$d dBm, the reference %2$d dBm\nCalibration: %3$s dB</string>
+    <string name="calib_apply">Apply</string>
+    <string name="calib_none">Not calibrated (reports say “phone not calibrated”)</string>
+    <string name="calib_now">Calibration now: %1$s dB (used in later surveys)</string>
+</resources>

@@ -1,0 +1,78 @@
+# 交接文件：WiFi分析 4.2
+
+> 給接手的人或 AI。先讀 `README.md`（功能、結構、建置），再讀這份（設計決定、驗證方式、待辦）。
+
+## 1. 這一版做了什麼
+
+2.3 → 3.0 是重寫：從手動 `build.sh`（SDK 23 工具鏈）改成 Gradle 專案，targetSdk 36。
+套件名稱 `app.wifianalyzer` 與簽章金鑰不變，所以可直接覆蓋安裝 2.x；2.x 的檔案（`files/logs/*.csv`、`files/cell1|2/*.csv`、`files/alerts.txt`、上次分析報告）第一次啟動時由 `LegacyImport` 匯入資料庫，原檔移到 `files/legacy/`。
+
+### 去除的重複程式
+
+| 原本 | 現在 |
+|---|---|
+| 3 個服務各自用反射建立通知頻道與通知 | `service/Notify`（頻道、builder、前景服務類型、receiver 註冊） |
+| MainActivity／HomePage／CellPage 各一套 text/button/card/scroll/dp/message | `ui/Ui` |
+| Wi-Fi 與行動網路各一套歷史清單、開啟、分享、刪除對話框 | `ui/HistoryActivity`、`ui/SessionActivity` |
+| 兩套 CSV 記錄器 | `service/RecordService` ＋ `data/Store` |
+| `parsePing` 與 `parseProbe` 重複的正規式；未使用的 `NetTools.ping` | `core/Ping.summary` |
+| MainActivity.link() 與 Probe.gateway()/wifiNetwork() | `net/NetInfo` |
+| WifiMath.quality 與 CellMath.quality | `CellMath.rssiLevel/rsrpLevel` ＋ `Texts.level` |
+| 兩處反射讀熱狀態、兩處外網目標清單、四處通知權限檢查 | `Probe.thermal`、`Prefs.targets`、`Notify.allowed`／`BaseActivity.ask` |
+| 自寫的左右滑動換頁（約 130 行） | 底部導覽列 |
+| repo 裡的 `release/WiFiAnalyzer-2.1.apk`、`build.sh` | 刪除（Release 由 CI 產生） |
+
+## 2. 設計決定（改之前先看）
+
+- **文字不寫死在邏輯裡**：`core/` 的判斷結果是 `Finding`（代碼＋數字），畫面用 `ui/Texts` 轉成文字；資料庫存的也是代碼，所以換語言後舊報告也會跟著換。
+- **語言**：英文在 `values/`（預設），繁中在 `values-b+zh+Hant/`；兩種簡體由 `tools/gen_zh_cn.py` 從繁中產生，不要手改。新增文字時英文與繁中都要加。
+- **背景服務類型**：監測、記錄、使用中分析用 `specialUse`（＋有權限時加 `location`，才拿得到 BSSID）；下載用 `dataSync`（Android 15 起每天 6 小時，`onTimeout` 會暫停）。從開機或背景啟動時 `location` 類型會被拒，`Notify.foreground` 自動退回只用 `specialUse`。
+- **螢幕關閉時的監測**：預設用 `setAndAllowWhileIdle` 鬧鐘，Doze 時會被拉長到約 10 分鐘；使用者可勾「螢幕關閉時也每分鐘檢測」改用 wake lock。每次檢測都寫進 `monitor` 表，空白時段在趨勢圖上看得到。
+- **行動網路**：Android 10+ 每次讀取都呼叫 `requestCellInfoUpdate`，畫面顯示資料時間；5G NSA 用 `TelephonyDisplayInfo`（Android 12+）。
+- **頻道建議**只列台灣開放的頻道（5 GHz 36–64、100–144、149–165；6 GHz 5925–6425 MHz）。
+- **路由器判斷**：ping 不佳時再用 TCP 連 80/443/53 交叉驗證，避免把「路由器把 ping 排最後」誤判成 Wi-Fi 問題。
+- **場勘的覆蓋計算**都在 `core/Coverage`（純 Java，有單元測試）：推估格網、達標比例、弱區（相連的未達標格子，小於量測範圍 3% 的忽略）、建議位置（從最近的 ≥ -55 dBm 處往弱區走，停在推估仍 ≥ -62 dBm 的最遠處）、前後對照的點配對（同名優先，否則 1.5 m 內最近）。前後對照的面積只算兩次都有量到的格子。
+- **比例尺**存在 `sessions.plan_width`（圖寬公尺）；有比例尺時推估範圍上限 7 m，沒有時用圖高的 0.35。
+- **手機校正**存在 `sessions.calib`（量測當時的值），讀數原樣存、報告與平面圖顯示時才加上，改校正值不會動到舊記錄。`sessions.prev` 指向「改善前」那次量測；專案報告每層只取最新一次。
+- **資料庫版本 2**：`onUpgrade` 只新增欄位，不刪資料。
+- **資料庫**用 rollback journal（關閉 WAL），備份是「交易中複製單一檔案」，還原會先驗證版本與資料表。
+
+## 3. 怎麼驗證
+
+| 項目 | 方式 | 狀態 |
+|---|---|---|
+| 核心邏輯 | `app/src/test`（含覆蓋推估、弱區、建議位置、前後配對；下載用本機 HTTP 伺服器測續傳與檔案變更） | CI |
+| lint | `lintDebug`，錯誤即失敗（含 NewApi、字串格式） | CI |
+| 模擬器 Android 8／9／12／14／16 | `app/src/androidTest/.../DeviceTest`：每個分頁與畫面、一鍵診斷、Wi-Fi 與行動網路記錄、平面圖、PDF 圖面匯入、比例尺、弱區、改善前後對照 PDF、背景監測、使用中分析、備份還原、2.x 匯入；每步截圖 | CI，結果在 `ci-logs` 分支 |
+| 實機 | 見第 4 節 | **尚未做** |
+
+讀 CI 結果：`git fetch origin ci-logs` → `runs/<編號>-<commit>/`：`build-logs/build.txt`、`emulator-<api>/api<api>/instrument.txt`、`logcat.txt`、`screens/*.png`、`screens/report.pdf`。
+
+## 4. 實機驗收清單（模擬器測不到的）
+
+1. 2.x 已安裝的手機直接安裝 3.0 → 舊記錄出現在「歷史記錄」。
+2. 帶手機走動 10 分鐘做場勘（有 Mesh 更好）→ 標記點、切換節點有記錄 → 產生 PDF。
+3. 開背景監測後關螢幕 30 分鐘、再拔掉路由器網路線 → 有提醒、趨勢圖有紅點。
+4. 重新開機 → 監測自動恢復。
+5. 行動網路頁：走動中 RSRP 會變、資料時間是秒級；5G 手機顯示 NSA/SA。
+6. 下載 1 GB 檔案，中途關 Wi-Fi 60 秒再打開 → 自動續傳；填 SHA-256 → 驗證通過。
+7. 小米／OPPO／vivo 手機：照首頁說明設定電池後，背景監測是否持續。
+8. 匯入一份真實的建築 PDF（多頁、A3 以上）當平面圖 → 選頁、設比例尺（量一段已知長度）→ 報告上的公尺數合理。
+9. 手機校正：兩支不同品牌手機在同一點各量一次，校正後兩者讀數差在 2 dB 內。
+10. 改善前後：同一層先量一次、加一台 Mesh 後按「改善後再量一次」→ 對照報告的建議位置與實際好擺的位置是否接近。
+11. 公司 Logo 用透明背景 PNG → PDF 封面不出現黑底。
+12. 插 USB-C 轉 RJ45 網路線 → 工具頁的有線／Wi-Fi 對比能跑完。
+
+## 5. 待辦與限制
+
+- **簽章金鑰**仍在 repo 內（CI 沒有 Secrets 時的退路）。要改放 GitHub Secrets 並刪除，步驟在 README。
+- **Android 開發者驗證**（2027 起全球）：需要用公司帳號在 Android Developer Console 登記本 App。
+- targetSdk 37（Android 17）時，Ping／裝置掃描連區域網路需要 `ACCESS_LOCAL_NETWORK` 執行期權限，升版時要一起加。
+- 平面圖分布圖是距離加權推估，不是實測；PDF 有註明。弱區的建議位置不知道牆與樓板材質，只是下一次量測的起點。
+- 雙重 NAT 只在第二站是 192.168.x.x 時判定（業者內部也會用 10.x、172.16–31.x），漏判比誤判好。
+- 裝置清單無法取得 MAC（Android 限制），只靠 IP 與名稱。
+
+## 已知限制（CI 實測）
+
+- Android 6–7 的 PdfDocument 把中文字形存成 Type3 向量字，單頁場勘報告約 8 MB；Android 9 以上約 0.3–0.8 MB。這是系統 PDF 引擎的行為，App 端無法改善。
+- GitHub 私有 repo 的 runner 只有 2 核、約 7 GB 可用磁碟；模擬器測試前要先清出空間（workflow 已處理），舊版映像開機後要等套件管理員就緒才能安裝（腳本已處理）。

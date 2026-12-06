@@ -1,0 +1,74 @@
+plugins {
+    id "com.android.application"
+}
+
+// CI passes the run number so every build installs over the previous one.
+// This repository started at run 1, but the previous repository already shipped versionCode 1043, so the base is 2000.
+def ciRun = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+
+android {
+    namespace "app.wifianalyzer"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "app.wifianalyzer"
+        minSdk 26
+        targetSdk 36
+        versionCode 2000 + ciRun
+        versionName "4.2.1"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        release {
+            // The key lives only in CI secrets (KEYSTORE_FILE is written from KEYSTORE_BASE64). It is never kept in the repository.
+            def keystore = System.getenv("KEYSTORE_FILE")
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv("KS_PASS")
+                keyAlias "k"
+                keyPassword System.getenv("KS_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            // Without the secret key the release APK is left unsigned (local builds, forks); only CI with secrets can publish.
+            if (System.getenv("KEYSTORE_FILE")) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+        warningsAsErrors false
+        disable "MissingTranslation", "SetTextI18n", "HardcodedText", "ObsoleteSdkInt", "UnusedResources",
+                "GradleDependency", "OldTargetApi", "NewerVersionAvailable", "AndroidGradlePluginVersion"
+        textReport true
+        textOutput file("build/reports/lint.txt")
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test:rules:1.6.1"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
+}

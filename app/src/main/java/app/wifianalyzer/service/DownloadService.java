@@ -1,0 +1,327 @@
+package app.wifianalyzer.service;
+
+import android.app.Notification;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.os.PowerManager;
+import android.provider.DocumentsContract;
+import android.system.Os;
+import android.system.StructStatVfs;
+import app.wifianalyzer.R;
+import app.wifianalyzer.core.Downloader;
+import app.wifianalyzer.core.Fmt;
+import app.wifianalyzer.net.NetInfo;
+import app.wifianalyzer.ui.DownloadActivity;
+import app.wifianalyzer.ui.Texts;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.channels.FileChannel;
+import java.util.Locale;
+
+/**
+ * Keeps a download running in the foreground, with the screen off too. When the network drops for
+ * longer than the downloader's own retries, it waits (up to 30 minutes) and resumes by itself.
+ */
+public class DownloadService extends Service {
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(app.wifianalyzer.data.Lang.wrap(base));
+    }
+
+    public static final String PAUSE = "app.wifianalyzer.download.PAUSE", CANCEL = "app.wifianalyzer.download.CANCEL";
+    public static final long WAIT_LIMIT = 30 * 60_000L;
+    public static volatile boolean running, waiting;
+    public static volatile String status = "";
+    public static volatile int percent = -1;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile Downloader job;
+    private volatile FileChannel channel;
+    private volatile boolean pauseWanted, cancelWanted;
+    private final Object networkLock = new Object();
+    private long lastBytes, lastTime, total;
+    private double speed;
+
+    public static SharedPreferences state(Context c) { return c.getSharedPreferences("download", MODE_PRIVATE); }
+
+    /** Uses the normal route (VPN included) but refuses metered networks unless allowed. */
+    public static Downloader.Opener opener(Context c, final boolean metered) {
+        final Context app = c.getApplicationContext();
+        return (URL url) -> {
+            if (!metered && (NetInfo.cm(app).getActiveNetwork() == null || NetInfo.metered(app)))
+                throw new IOException("no unmetered network");
+            return (HttpURLConnection) url.openConnection();
+        };
+    }
+
+    public static void discard(Context c) {
+        String uri = state(c).getString("uri", "");
+        if (!uri.isEmpty())
+            try {
+                DocumentsContract.deleteDocument(c.getContentResolver(), Uri.parse(uri));
+            } catch (Exception ignored) {
+            }
+        state(c).edit().clear().apply();
+        status = c.getString(R.string.dl_cancelled);
+        percent = -1;
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent i, int flags, int id) {
+        String action = i == null ? null : i.getAction();
+        if (PAUSE.equals(action) || CANCEL.equals(action)) {
+            if (!running) { stopSelf(); return START_NOT_STICKY; }
+            if (CANCEL.equals(action)) cancelWanted = true; else pauseWanted = true;
+            status = getString(R.string.dl_stopping);
+            Downloader d = job;
+            if (d != null) d.stop();
+            synchronized (networkLock) { networkLock.notifyAll(); }
+            return START_NOT_STICKY;
+        }
+        if (running) return START_NOT_STICKY;
+        try {
+            Notify.foreground(this, Notify.ID_DOWNLOAD, progress(getString(R.string.dl_connecting), -1), Notify.TYPE_DATA_SYNC);
+        } catch (RuntimeException e) {
+            status = getString(R.string.dl_refused);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        running = true;
+        waiting = false;
+        pauseWanted = cancelWanted = false;
+        status = getString(R.string.dl_connecting);
+        percent = -1;
+        new Thread(this::loop, "download").start();
+        return START_NOT_STICKY;
+    }
+
+    /** Android 15+: data-sync services may run 6 hours a day; pause cleanly when the system says time is up. */
+    @Override public void onTimeout(int startId, int type) {
+        pauseWanted = true;
+        status = getString(R.string.dl_timeout);
+        Downloader d = job;
+        if (d != null) d.stop();
+        synchronized (networkLock) { networkLock.notifyAll(); }
+    }
+
+    private void loop() {
+        String message;
+        boolean ok;
+        while (true) {
+            String[] r = download();
+            message = r[0];
+            ok = "ok".equals(r[1]);
+            if (!"network".equals(r[1]) || pauseWanted || cancelWanted) break;
+            if (!waitForNetwork()) {
+                message = getString(R.string.dl_gave_up);
+                break;
+            }
+        }
+        final String text = message;
+        final boolean done = ok;
+        ui.post(() -> {
+            if (cancelWanted) {
+                discard(DownloadService.this);
+            } else {
+                status = text;
+                if (done) { state(DownloadService.this).edit().clear().apply(); percent = 100; }
+            }
+            running = false;
+            waiting = false;
+            Notify.background(DownloadService.this);
+            if (!cancelWanted && !pauseWanted && Notify.allowed(DownloadService.this))
+                Notify.manager(DownloadService.this).notify(Notify.ID_DOWNLOAD_DONE,
+                        Notify.builder(DownloadService.this, Notify.DONE).setContentTitle(getString(R.string.dl_title))
+                                .setContentText(text).setAutoCancel(true)
+                                .setContentIntent(Notify.activity(DownloadService.this, 2, DownloadActivity.class)).build());
+            stopSelf();
+        });
+    }
+
+    /** Waits for a usable network; false after the limit or when the user pauses/cancels. */
+    private boolean waitForNetwork() {
+        waiting = true;
+        status = getString(R.string.dl_waiting);
+        Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(status, percent));
+        boolean metered = state(this).getBoolean("metered", false);
+        ConnectivityManager cm = NetInfo.cm(this);
+        NetworkRequest.Builder b = new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        if (!metered) b.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network n) {
+                synchronized (networkLock) { networkLock.notifyAll(); }
+            }
+        };
+        long until = System.currentTimeMillis() + WAIT_LIMIT;
+        try {
+            cm.registerNetworkCallback(b.build(), cb);
+            synchronized (networkLock) {
+                while (!pauseWanted && !cancelWanted && System.currentTimeMillis() < until && !usable(metered))
+                    networkLock.wait(5000);
+            }
+        } catch (InterruptedException | RuntimeException ignored) {
+        } finally {
+            try { cm.unregisterNetworkCallback(cb); } catch (RuntimeException ignored) { }
+            waiting = false;
+        }
+        // Give the new network a moment to settle before reconnecting.
+        try { Thread.sleep(2000); } catch (InterruptedException ignored) { }
+        return !pauseWanted && !cancelWanted && usable(metered);
+    }
+
+    private boolean usable(boolean metered) {
+        ConnectivityManager cm = NetInfo.cm(this);
+        Network n = cm.getActiveNetwork();
+        if (n == null) return false;
+        NetworkCapabilities k = cm.getNetworkCapabilities(n);
+        return k != null && k.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && (metered || k.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED));
+    }
+
+    /** One attempt. Returns {message, outcome} with outcome ok, paused, network or failed. */
+    private String[] download() {
+        SharedPreferences s = state(this);
+        PowerManager.WakeLock wake = ((PowerManager) getSystemService(POWER_SERVICE))
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifianalyzer:download");
+        @SuppressWarnings("deprecation")
+        WifiManager.WifiLock wifi = NetInfo.wifi(this).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wifianalyzer:download");
+        ParcelFileDescriptor file = null;
+        try {
+            wake.acquire(12 * 3_600_000L);
+            wifi.acquire();
+            Downloader.Opener opener = opener(this, s.getBoolean("metered", false));
+            Downloader.Info info = Downloader.probe(opener, s.getString("url", ""));
+            long[] progress = parse(s.getString("progress", ""));
+            String oldTag = s.getString("tag", "");
+            if (progress != null && (info.size != s.getLong("size", -1)
+                    || !info.tag.equals(oldTag) && !info.tag.isEmpty() && !oldTag.isEmpty()))
+                throw new Downloader.Fatal(Downloader.CHANGED);
+            file = getContentResolver().openFileDescriptor(Uri.parse(s.getString("uri", "")), "rw");
+            if (file == null) throw new SecurityException();
+            FileChannel out = new FileOutputStream(file.getFileDescriptor()).getChannel();
+            channel = out;
+            final Downloader d = new Downloader(opener, info, out, progress);
+            long have = d.received.get();
+            if (have == 0) out.truncate(0);
+            total = info.size;
+            StructStatVfs fs = Os.fstatvfs(file.getFileDescriptor());
+            if (total > 0 && fs.f_bavail * fs.f_frsize < total - have + (100L << 20))
+                return new String[]{getString(R.string.dl_need_space, Fmt.size(total - have)), "failed"};
+            s.edit().putLong("size", info.size).putString("tag", info.tag).apply();
+            job = d;
+            if (pauseWanted || cancelWanted) d.stop();
+            lastBytes = have;
+            lastTime = System.nanoTime();
+            Runnable tick = new Runnable() {
+                @Override public void run() {
+                    if (job != d) return;
+                    report(d);
+                    ui.postDelayed(this, 1000);
+                }
+            };
+            ui.post(tick);
+            String error = d.run(s.getInt("threads", 8));
+            job = null;
+            ui.removeCallbacks(tick);
+            boolean complete = d.complete();
+            if (complete) {
+                if (info.size >= 0) out.truncate(info.size);
+                out.force(true);
+            } else if (info.ranges) {
+                out.force(false);
+                save(d);
+            }
+            if (complete) {
+                long size = d.received.get();
+                String expected = s.getString("sha256", "").trim().toLowerCase(Locale.US);
+                String check = "";
+                if (!expected.isEmpty()) {
+                    ParcelFileDescriptor rd = getContentResolver().openFileDescriptor(Uri.parse(s.getString("uri", "")), "r");
+                    if (rd == null) throw new SecurityException();
+                    try (FileChannel in = new ParcelFileDescriptor.AutoCloseInputStream(rd).getChannel()) {
+                        String actual = Downloader.sha256(in, size);
+                        if (!actual.equals(expected)) return new String[]{getString(R.string.dl_hash_bad, actual), "failed"};
+                        check = getString(R.string.dl_hash_ok);
+                    }
+                }
+                return new String[]{getString(R.string.dl_done, s.getString("name", ""), Fmt.size(size)) + check, "ok"};
+            }
+            if (error == null) return new String[]{getString(R.string.dl_paused), "paused"};
+            if (d.networkLost) return new String[]{Texts.download(this, error), "network"};
+            return new String[]{Texts.download(this, error) + getString(R.string.dl_can_resume), "failed"};
+        } catch (Downloader.Fatal e) {
+            return new String[]{Texts.download(this, e.getMessage()), "failed"};
+        } catch (SecurityException e) {
+            return new String[]{getString(R.string.dl_no_permission), "failed"};
+        } catch (Exception e) {
+            if (String.valueOf(e.getMessage()).contains("unmetered")) return new String[]{getString(R.string.dl_no_wifi), "network"};
+            return new String[]{getString(R.string.dl_failed, e.getClass().getSimpleName()), "network"};
+        } finally {
+            job = null;
+            channel = null;
+            try { if (file != null) file.close(); } catch (IOException ignored) { }
+            if (wifi.isHeld()) wifi.release();
+            if (wake.isHeld()) wake.release();
+        }
+    }
+
+    private void report(Downloader d) {
+        long bytes = d.received.get(), now = System.nanoTime();
+        double current = (bytes - lastBytes) / Math.max(1e-3, (now - lastTime) / 1e9);
+        speed = speed == 0 ? current : speed * 0.6 + current * 0.4;
+        lastBytes = bytes;
+        lastTime = now;
+        // Data first, then the progress that claims it, so a power cut never resumes past unwritten data.
+        try {
+            FileChannel c = channel;
+            if (c != null) c.force(false);
+        } catch (IOException ignored) {
+        }
+        save(d);
+        percent = total > 0 ? (int) (bytes * 100 / total) : -1;
+        String left = "";
+        if (total > 0 && speed > 1000) left = app.wifianalyzer.data.Lang.fw(this, "　") + getString(R.string.dl_left, Fmt.clock((long) ((total - bytes) / speed)));
+        String text = Fmt.size(bytes) + (total > 0 ? " / " + Fmt.size(total) : "") + "\n"
+                + Fmt.rate(speed) + app.wifianalyzer.data.Lang.fw(this, "（") + Fmt.mbps(speed * 8) + app.wifianalyzer.data.Lang.fw(this, "）") + left;
+        if (!pauseWanted && !cancelWanted) status = text;
+        Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(text.replace('\n', ' '), percent));
+    }
+
+    private void save(Downloader d) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < d.done.length(); i++) b.append(i == 0 ? "" : ",").append(d.done.get(i));
+        state(this).edit().putString("progress", b.toString()).apply();
+    }
+
+    private static long[] parse(String s) {
+        if (s.isEmpty()) return null;
+        String[] p = s.split(",");
+        long[] out = new long[p.length];
+        for (int i = 0; i < p.length; i++) out[i] = Long.parseLong(p[i]);
+        return out;
+    }
+
+    private Notification progress(String text, int pct) {
+        Notification.Builder b = Notify.builder(this, Notify.DOWNLOAD)
+                .setContentTitle(getString(R.string.dl_title) + (pct >= 0 ? " " + pct + "%" : ""))
+                .setContentText(text).setOngoing(true).setOnlyAlertOnce(true)
+                .setContentIntent(Notify.activity(this, 2, DownloadActivity.class))
+                .addAction(Notify.action(this, R.string.dl_pause, Notify.service(this, 3, DownloadService.class, PAUSE)));
+        if (pct >= 0) b.setProgress(100, pct, false);
+        return b.build();
+    }
+}
