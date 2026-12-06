@@ -1,0 +1,175 @@
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/java/app/wifianalyzer/data/Lang.java:35: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+    public static void set(Context c, int i) { prefs(c).edit().putString("lang", TAGS[i]).commit(); }
+                                                                                          ~~~~~~~~
+
+   Explanation for issues of type "ApplySharedPref":
+   Consider using apply() instead of commit on shared preferences. Whereas
+   commit blocks and writes its data to persistent storage immediately, apply
+   will handle it in the background.
+
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/java/app/wifianalyzer/data/Lang.java:50: Warning: Found dynamic locale changes, but did not find corresponding Play Core library calls for downloading languages and splitting by language is not disabled in the bundle configuration [AppBundleLocaleChanges]
+        cfg.setLocales(new LocaleList(l));
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "AppBundleLocaleChanges":
+   When changing locales at runtime (e.g. to provide an in-app language
+   switcher), the Android App Bundle must be configured to not split by locale
+   or the Play Core library must be used to download additional locales at
+   runtime.
+
+   https://developer.android.com/guide/app-bundle/configure-base#handling_language_changes
+
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/java/app/wifianalyzer/ui/HomePage.java:146: Warning: Use of REQUEST_IGNORE_BATTERY_OPTIMIZATIONS violates the Play Store Content Policy regarding acceptable use cases, as described in https://developer.android.com/training/monitoring-device-state/doze-standby.html [BatteryLife]
+            a.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + a.getPackageName())));
+                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "BatteryLife":
+   This issue flags code that either
+   * negatively affects battery life, or
+   * uses APIs that have recently changed behavior to prevent background tasks
+   from consuming memory and battery excessively.
+
+   Generally, you should be using WorkManager instead.
+
+   For more details on how to update your code, please see
+   https://developer.android.com/topic/performance/background-optimization
+
+
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/java/app/wifianalyzer/net/CellReader.java:355: Warning: Use @RequiresApi(31) instead of @TargetApi` to propagate the requirement to users of Display [UseRequiresApi]
+    @android.annotation.TargetApi(31)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseRequiresApi":
+   The @TargetApi annotation only suppresses API warnings locally.
+   @RequiresApi on the other hand will propagate the requirement out to any
+   callers of this API, making sure that they either perform API level checks
+   (using for example SDK_INT), or defining @RequiresApi annotations
+   themselves.
+
+   (The @TargetApi annotation predates @RequiresApi, and was introduced as an
+   early way to suppress lint API warnings for a particular API level.
+   Accidentally using @TargetApi can lead to crashes since there is no check
+   that other calls to this method actually check that the call is safe.)
+
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:90: Warning: Formatting %d followed by words ("samples"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="samples_suffix">" (%1$d samples)"</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:106: Warning: Formatting %d followed by words ("checks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="trend_note">%1$d checks, %2$d with lag, %3$d gaps longer than 10 minutes</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:168: Warning: Formatting %d followed by words ("stronger"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="d_crowded">%1$d stronger nearby networks overlap your channel</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:169: Warning: Formatting %d followed by words ("stronger"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="d_crowded_time">About %1$d stronger networks overlap</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:178: Warning: Formatting %d followed by words ("samples"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="d_too_short">Only %1$d samples</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:179: Warning: Formatting %d followed by words ("samples"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="d_dropped">%2$d of %1$d samples were not connected</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:187: Warning: Formatting %d followed by words ("switches"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="d_roaming_gap">%1$d switches, longest gap %2$s s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:217: Warning: Formatting %d followed by words ("width"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="conn_channel">%1$d MHz  channel %2$d  width %3$s MHz</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:225: Warning: Formatting %d followed by words ("networks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="advice_head">%1$d networks in this band (green is yours)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:236: Warning: Formatting %d followed by words ("nearby"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="sec_nearby">%1$d nearby networks: open (no password) %2$d, old encryption %3$d, WPS on %4$d</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:254: Warning: Formatting %d followed by words ("networks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="scan_found">%1$d networks found</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:354: Warning: Formatting %d followed by words ("samples"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="observe_samples">Observed %1$d s, %2$d samples</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:364: Warning: Formatting %d followed by words ("router"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="observe_roams">%1$d router switches</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:380: Warning: Formatting %d followed by words ("failures"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="dns_fails">%1$d failures</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:386: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="mtu_result">Largest unfragmented packet: %1$d bytes</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:405: Warning: Formatting %d followed by words ("found"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="devices_found">%1$d found</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:406: Warning: Formatting %d followed by words ("devices"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="devices_summary">%1$d devices on record, %2$d new this time</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:488: Warning: Formatting %d followed by words ("samples"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="cell_summary">%1$d samples  RSRP min %2$d / avg %3$d / max %4$d dBm  %5$d cell changes</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:493: Warning: Formatting %d followed by words ("measurements"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="pdf_summary">%1$d measurements  min %2$d / avg %3$d / max %4$d dBm\n%5$d%% of the time below -72 dBm (weak)  %6$d marks  %7$d router switches</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:530: Warning: Formatting %d followed by words ("days"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="set_keep_value">Monitor data is kept for %1$d days (surveys and recordings are never deleted automatically)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:598: Warning: Formatting %d followed by words ("floors"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="project_report">Whole project report (%1$d floors / areas)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values/strings.xml:638: Warning: Formatting %d followed by words ("pages"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="plan_pdf_page">This PDF has %1$d pages. Which page is the floor plan?</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "PluralsCandidate":
+   This lint check looks for potential errors in internationalization where
+   you have translated a message which involves a quantity and it looks like
+   other parts of the string may need grammatical changes.
+
+   For example, rather than something like this:
+     <string name="try_again">Try again in %d seconds.</string>
+   you should be using a plural:
+      <plurals name="try_again">
+           <item quantity="one">Try again in %d second</item>
+           <item quantity="other">Try again in %d seconds</item>
+       </plurals>
+   This will ensure that in other languages the right set of translations are
+   provided for the different quantity classes.
+
+   (This check depends on some heuristics, so it may not accurately determine
+   whether a string really should be a quantity. You can use tools:ignore to
+   filter out false positives.
+
+   https://developer.android.com/guide/topics/resources/string-resource.html#Plurals
+
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/java/app/wifianalyzer/ui/view/ChannelGraph.java:100: Warning: Avoid object allocations during draw/layout operations (preallocate and reuse instead) [DrawAllocation]
+                used.add(new float[]{tx, ty, w});   // a few small arrays per frame, only for drawn labels
+                         ~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/java/app/wifianalyzer/ui/view/ChannelGraph.java:101: Warning: Avoid object allocations during draw/layout operations (preallocate and reuse instead) [DrawAllocation]
+                labels.add(new Object[]{name, tx, ty, color});
+                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/java/app/wifianalyzer/ui/view/HeatmapView.java:208: Warning: Avoid object allocations during draw/layout operations (preallocate and reuse instead) [DrawAllocation]
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "DrawAllocation":
+   You should avoid allocating objects during a drawing or layout operation.
+   These are called frequently, so a smooth UI can be interrupted by garbage
+   collection pauses caused by the object allocations.
+
+   The way this is generally handled is to allocate the needed objects up
+   front and to reuse them for each drawing operation.
+
+   Some methods allocate memory on your behalf (such as Bitmap.create), and
+   these should be handled in the same way.
+
+/home/runner/work/Wi-Fi-Detection-new/Wi-Fi-Detection-new/app/src/main/res/values-b+zh+Hant/strings.xml:194: Warning: Replace "-" with an "en dash" character (–, &#8211;) ? [TypographyDashes]
+    <string name="a_no_internet">看數據機（光世代／Cable）指示燈並重新啟動；仍不行請聯絡電信業者（例如中華電信 0800-080-123）</string>
+                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "TypographyDashes":
+   The "n dash" (u2013, &#8211;) and the "m dash" (u2014, &#8212;) characters
+   are used for ranges (n dash) and breaks (m dash). Using these instead of
+   plain hyphens can make text easier to read and your application will look
+   more polished.
+
+   https://en.wikipedia.org/wiki/Dash
+
+0 errors, 30 warnings

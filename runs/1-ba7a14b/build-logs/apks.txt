@@ -1,0 +1,3 @@
+total 2052
+-rw-r--r-- 1 runner runner 1687049 Dec  6 08:43 app-debug-androidTest.apk
+-rw-r--r-- 1 runner runner  409814 Dec  6 08:43 app-debug.apk

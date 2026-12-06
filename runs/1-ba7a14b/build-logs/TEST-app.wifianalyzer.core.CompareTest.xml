@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.CompareTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-06T08:42:23.877Z" hostname="ip-10-0-132-69" time="0.002">
+  <properties/>
+  <testcase name="bufferbloat" classname="app.wifianalyzer.core.CompareTest" time="0.001"/>
+  <testcase name="goodOnBoth" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="addressKinds" classname="app.wifianalyzer.core.CompareTest" time="0.001"/>
+  <testcase name="wifiIsTheBottleneck" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="lineIsSlowOnBoth" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="hundredMegabitCable" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="downLegs" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="lineLagShowsOnTheCable" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
