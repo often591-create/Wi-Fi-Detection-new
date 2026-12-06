@@ -73,7 +73,7 @@ INSTRUMENTATION_STATUS: test=k_pdfPlanScaleZonesBeforeAfter
 INSTRUMENTATION_STATUS_CODE: 0
 INSTRUMENTATION_RESULT: stream=
 
-Time: 59.611
+Time: 60.09
 
 OK (5 tests)
 
