@@ -540,7 +540,8 @@
     <!-- about -->
     <string name="about_version">版本 %1$s（%2$d）\n手机：%3$s，Android %4$s（API %5$d）</string>
     <string name="about_changes_title">新功能</string>
-    <string name="about_changes">• 场勘：改善前后对照报告、PDF 图面当平面图、比例尺、弱区与建议位置、手机量测校正
+    <string name="about_changes">• 关于页可检查更新、分享调试信息；平面图支持 TalkBack 朗读
+• 场勘：改善前后对照报告、PDF 图面当平面图、比例尺、弱区与建议位置、手机量测校正
 • 语言设置：English、繁体中文、简体中文
 • 简单模式与专业模式
 • 有线网络（USB 网络卡）与有线／Wi-Fi 对比测试，分辨问题在 Wi-Fi 还是线路
@@ -550,6 +551,17 @@
 • 支持 Android 8–16</string>
     <string name="about_privacy_title">数据与隐私</string>
     <string name="about_privacy">• 所有量测数据只存在这支手机，App 不会上传任何数据，也没有广告与追踪。\n• 会对外连接的只有：网络品质测试（缺省 168.95.1.1、1.1.1.1、8.8.8.8）、DNS 测试网址、你主动运行的测速与下载。\n• 位置权限只用来让 Android 交出 Wi-Fi 与基站信息；移动网络记录可能包含座标，分享前可选择屏蔽。\n• 卸载会删除所有数据，请先用「设置与备份」备份。</string>
+    <string name="about_tools_title">更新与调试</string>
+    <string name="about_tools_note">检查更新只在你按下时向 GitHub 查找最新版本，不会送出任何量测数据。App 当机时只会在这支手机留一份记录，按「分享调试信息」才会送出。</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="update_checking">检查中…</string>
+    <string name="update_latest">目前已是最新版（%1$s，%2$d）。</string>
+    <string name="update_new">有新版：%1$s（%2$d）。\n你的版本：%3$s（%4$d）。\n\n会用浏览器打开下载页，直接覆盖安装即可，记录不会消失。</string>
+    <string name="update_open">打开下载页</string>
+    <string name="update_failed">无法检查：没有网络，或连不到 GitHub。请稍后再试。</string>
+    <string name="about_debug">分享调试信息</string>
+    <string name="debug_no_crash">没有当机记录。</string>
+    <string name="heat_desc">平面图，%1$d 个量测点</string>
     <string name="about_limits_title">已知限制</string>
     <string name="about_limits">• Android 限制每 2 分钟最多扫描 4 次 Wi-Fi，背景每 30 分钟 1 次。\n• 屏幕关闭时，Android 可能把背景检测延到每 10 分钟左右一次。\n• Android 不允许读取其他设备的 MAC，设备清单只能用 IP 与名称辨识。\n• 测速结果受测速服务器与当下网络使用量影响，请多测几次比较。</string>
     <!-- 3.4: wired network, comparison, extra diagnosis checks -->

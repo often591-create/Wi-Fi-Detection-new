@@ -13,6 +13,7 @@ public class App extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        app.wifianalyzer.data.CrashLog.install(this);
         Notify.channels(this);
         Downloader.agent = "WiFiAnalyzer/" + BuildConfig.VERSION_NAME;
         new Thread(() -> {

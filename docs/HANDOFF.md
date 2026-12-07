@@ -1,4 +1,4 @@
-# 交接文件：WiFi分析 4.2
+# 交接文件：WiFi分析 4.2.2
 
 > 給接手的人或 AI。先讀 `README.md`（功能、結構、建置），再讀這份（設計決定、驗證方式、待辦）。
 
@@ -65,7 +65,10 @@
 
 ## 5. 待辦與限制
 
-- **簽章金鑰**仍在 repo 內（CI 沒有 Secrets 時的退路）。要改放 GitHub Secrets 並刪除，步驟在 README。
+- **關於頁的「檢查更新」**只在使用者按下時向 `api.github.com` 查最新 Release（`core/Update` 比對 tag 的 build 號與 versionCode）；repo 改名或搬家時要改 `Update.API`／`Update.PAGE`。
+- **當機記錄**（`data/CrashLog`）只存在手機 `files/crash.txt`，使用者按「分享除錯資訊」才會送出。
+
+- **簽章金鑰**只在 GitHub Secrets（`KEYSTORE_BASE64`、`KS_PASS`），repo 與歷史裡都沒有。沒有這兩個 Secret 時 CI 只測試編譯、不簽章也不發布。versionCode = 2000 + CI 執行編號（舊 repo 最後是 1043）；換 repo 或重建時，新的基數必須大於已發出的最大版本號，否則手機會拒絕更新。
 - **Android 開發者驗證**（2027 起全球）：需要用公司帳號在 Android Developer Console 登記本 App。
 - targetSdk 37（Android 17）時，Ping／裝置掃描連區域網路需要 `ACCESS_LOCAL_NETWORK` 執行期權限，升版時要一起加。
 - 平面圖分布圖是距離加權推估，不是實測；PDF 有註明。弱區的建議位置不知道牆與樓板材質，只是下一次量測的起點。

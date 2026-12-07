@@ -540,7 +540,8 @@
     <!-- about -->
     <string name="about_version">Version %1$s (%2$d)\nPhone: %3$s, Android %4$s (API %5$d)</string>
     <string name="about_changes_title">What is new</string>
-    <string name="about_changes">• Surveys: before/after report, PDF drawings as floor plans, scale, weak zones with suggested spots, phone calibration
+    <string name="about_changes">• Check for updates and share debug info from About; floor plans readable by TalkBack
+• Surveys: before/after report, PDF drawings as floor plans, scale, weak zones with suggested spots, phone calibration
 • Language setting: English, Traditional Chinese, Simplified Chinese
 • Simple and professional modes
 • Wired network (USB Ethernet adapter) and a wired / Wi-Fi comparison that shows whether the Wi-Fi or the line is at fault
@@ -550,6 +551,17 @@
 • Supports Android 8–16</string>
     <string name="about_privacy_title">Data and privacy</string>
     <string name="about_privacy">• All measurements stay on this phone. The app uploads nothing and has no ads or tracking.\n• It only connects out for network quality tests (by default 168.95.1.1, 1.1.1.1, 8.8.8.8), DNS test addresses, and speed tests and downloads you start.\n• Location permission is only used so that Android hands over Wi-Fi and cell information; mobile recordings may contain coordinates, which you can mask before sharing.\n• Uninstalling deletes all data; back it up first in Settings and backup.</string>
+    <string name="about_tools_title">Updates and support</string>
+    <string name="about_tools_note">Checking for updates only asks GitHub for the newest release when you tap it; nothing from your measurements is sent. If the app crashes, a note stays on this phone only and is shared only if you tap Share debug info.</string>
+    <string name="about_check_update">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You have the newest version (%1$s, %2$d).</string>
+    <string name="update_new">A newer version is available: %1$s (%2$d).\nYour version: %3$s (%4$d).\n\nThe download page opens in your browser. Install it over this one; your records stay.</string>
+    <string name="update_open">Open download page</string>
+    <string name="update_failed">Could not check: no internet, or GitHub cannot be reached. Try again later.</string>
+    <string name="about_debug">Share debug info</string>
+    <string name="debug_no_crash">No crash recorded.</string>
+    <string name="heat_desc">Floor plan with %1$d measurement points</string>
     <string name="about_limits_title">Known limits</string>
     <string name="about_limits">• Android allows 4 Wi-Fi scans per 2 minutes in the foreground and 1 per 30 minutes in the background, unless scan throttling is turned off in developer options.\n• With the screen off, Android may delay background checks to about every 10 minutes.\n• Android does not let apps read other devices\' MAC addresses, so the device list uses IP and name.\n• Speed tests depend on the server and on other traffic at the time; test several times.</string>
     <!-- wired network, comparison, extra diagnosis checks -->

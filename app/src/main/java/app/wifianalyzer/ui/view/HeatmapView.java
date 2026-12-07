@@ -8,6 +8,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
+import app.wifianalyzer.R;
 import app.wifianalyzer.core.Coverage;
 import app.wifianalyzer.core.Idw;
 import java.util.ArrayList;
@@ -41,6 +42,8 @@ public class HeatmapView extends View {
         points = pts;
         labels = names;
         heat = null;
+        // TalkBack cannot read a drawing; say what it holds.
+        setContentDescription(getContext().getString(R.string.heat_desc, pts == null ? 0 : pts.size()));
         invalidate();
     }
 

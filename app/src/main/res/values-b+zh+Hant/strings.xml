@@ -540,7 +540,8 @@
     <!-- about -->
     <string name="about_version">版本 %1$s（%2$d）\n手機：%3$s，Android %4$s（API %5$d）</string>
     <string name="about_changes_title">新功能</string>
-    <string name="about_changes">• 場勘：改善前後對照報告、PDF 圖面當平面圖、比例尺、弱區與建議位置、手機量測校正
+    <string name="about_changes">• 關於頁可檢查更新、分享除錯資訊；平面圖支援 TalkBack 朗讀
+• 場勘：改善前後對照報告、PDF 圖面當平面圖、比例尺、弱區與建議位置、手機量測校正
 • 語言設定：English、繁體中文、簡體中文
 • 簡單模式與專業模式
 • 有線網路（USB 網路卡）與有線／Wi-Fi 對比測試，分辨問題在 Wi-Fi 還是線路
@@ -550,6 +551,17 @@
 • 支援 Android 8–16</string>
     <string name="about_privacy_title">資料與隱私</string>
     <string name="about_privacy">• 所有量測資料只存在這支手機，App 不會上傳任何資料，也沒有廣告與追蹤。\n• 會對外連線的只有：網路品質測試（預設 168.95.1.1、1.1.1.1、8.8.8.8）、DNS 測試網址、你主動執行的測速與下載。\n• 位置權限只用來讓 Android 交出 Wi-Fi 與基地台資訊；行動網路記錄可能包含座標，分享前可選擇遮蔽。\n• 解除安裝會刪除所有資料，請先用「設定與備份」備份。</string>
+    <string name="about_tools_title">更新與除錯</string>
+    <string name="about_tools_note">檢查更新只在你按下時向 GitHub 查詢最新版本，不會送出任何量測資料。App 當機時只會在這支手機留一份記錄，按「分享除錯資訊」才會送出。</string>
+    <string name="about_check_update">檢查更新</string>
+    <string name="update_checking">檢查中…</string>
+    <string name="update_latest">目前已是最新版（%1$s，%2$d）。</string>
+    <string name="update_new">有新版：%1$s（%2$d）。\n你的版本：%3$s（%4$d）。\n\n會用瀏覽器開啟下載頁，直接覆蓋安裝即可，記錄不會消失。</string>
+    <string name="update_open">開啟下載頁</string>
+    <string name="update_failed">無法檢查：沒有網路，或連不到 GitHub。請稍後再試。</string>
+    <string name="about_debug">分享除錯資訊</string>
+    <string name="debug_no_crash">沒有當機記錄。</string>
+    <string name="heat_desc">平面圖，%1$d 個量測點</string>
     <string name="about_limits_title">已知限制</string>
     <string name="about_limits">• Android 限制每 2 分鐘最多掃描 4 次 Wi-Fi，背景每 30 分鐘 1 次。\n• 螢幕關閉時，Android 可能把背景檢測延到每 10 分鐘左右一次。\n• Android 不允許讀取其他裝置的 MAC，裝置清單只能用 IP 與名稱辨識。\n• 測速結果受測速伺服器與當下網路使用量影響，請多測幾次比較。</string>
     <!-- 3.4: wired network, comparison, extra diagnosis checks -->
