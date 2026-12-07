@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.JudgeTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-07T11:27:27.805Z" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="hintsNeedCompany" classname="app.wifianalyzer.core.JudgeTest" time="0.003"/>
+  <testcase name="healthyNetworkHasNoFindings" classname="app.wifianalyzer.core.JudgeTest" time="0.001"/>
+  <testcase name="slowPingButFastTcpIsOnlyAHint" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="gateDebouncesAndCoolsDown" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="captivePortalWins" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="phone" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="silentRouterIsNotBlamed" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="blamesTheRightLeg" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="routerThatBlocksPingIsNotAFault" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="bandHintOnlyWithAStrongOtherBand" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="wiredHasNoRadioFindings" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="doubleNatIsOnlyAHint" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <testcase name="betterAndPoor" classname="app.wifianalyzer.core.JudgeTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

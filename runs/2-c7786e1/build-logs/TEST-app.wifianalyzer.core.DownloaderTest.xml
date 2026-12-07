@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.DownloaderTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-07T11:27:24.001Z" hostname="runnervmdxvd2" time="3.798">
+  <properties/>
+  <testcase name="resumesAfterStop" classname="app.wifianalyzer.core.DownloaderTest" time="0.33"/>
+  <testcase name="names" classname="app.wifianalyzer.core.DownloaderTest" time="0.001"/>
+  <testcase name="serverWithoutRanges" classname="app.wifianalyzer.core.DownloaderTest" time="0.028"/>
+  <testcase name="changedFileIsNotMixed" classname="app.wifianalyzer.core.DownloaderTest" time="0.088"/>
+  <testcase name="downloadsAcrossRedirectsAndDrops" classname="app.wifianalyzer.core.DownloaderTest" time="3.345"/>
+  <testcase name="rejectsPagesAndErrors" classname="app.wifianalyzer.core.DownloaderTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
