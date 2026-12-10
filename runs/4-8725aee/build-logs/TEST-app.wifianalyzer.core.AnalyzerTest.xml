@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.AnalyzerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:22:10.225Z" hostname="ip-10-0-129-160" time="0.007">
+  <properties/>
+  <testcase name="median" classname="app.wifianalyzer.core.AnalyzerTest" time="0.002"/>
+  <testcase name="aSwitchWithoutACaughtDropIsNotAnOutage" classname="app.wifianalyzer.core.AnalyzerTest" time="0.001"/>
+  <testcase name="cases" classname="app.wifianalyzer.core.AnalyzerTest" time="0.001"/>
+  <testcase name="slowRoamIsReported" classname="app.wifianalyzer.core.AnalyzerTest" time="0.0"/>
+  <testcase name="samplesTakenWhileTheNetworkChangedAreLeftOut" classname="app.wifianalyzer.core.AnalyzerTest" time="0.001"/>
+  <testcase name="dropsAndSilentRouter" classname="app.wifianalyzer.core.AnalyzerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
