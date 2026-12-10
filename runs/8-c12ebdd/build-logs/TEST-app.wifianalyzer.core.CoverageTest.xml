@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.CoverageTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:16:29.198Z" hostname="ip-10-0-135-165" time="0.043">
+  <properties/>
+  <testcase name="commonAreaRemainsAValidComparison" classname="app.wifianalyzer.core.CoverageTest" time="0.008"/>
+  <testcase name="extraUnmatchedPointsCannotInflatePairedConclusion" classname="app.wifianalyzer.core.CoverageTest" time="0.001"/>
+  <testcase name="allGoodHasNoZones" classname="app.wifianalyzer.core.CoverageTest" time="0.004"/>
+  <testcase name="scaleFromTwoPoints" classname="app.wifianalyzer.core.CoverageTest" time="0.0"/>
+  <testcase name="suggestionNeverLeavesTheNodeWithoutBackhaul" classname="app.wifianalyzer.core.CoverageTest" time="0.005"/>
+  <testcase name="beforeAfter" classname="app.wifianalyzer.core.CoverageTest" time="0.011"/>
+  <testcase name="changedScaleAloneCannotProveSignalImprovement" classname="app.wifianalyzer.core.CoverageTest" time="0.003"/>
+  <testcase name="repeatedNameAtDifferentPositionIsNotTheSameSpot" classname="app.wifianalyzer.core.CoverageTest" time="0.0"/>
+  <testcase name="weakZoneAndSuggestion" classname="app.wifianalyzer.core.CoverageTest" time="0.003"/>
+  <testcase name="separateAreasCannotProveImprovement" classname="app.wifianalyzer.core.CoverageTest" time="0.001"/>
+  <testcase name="tinyZoneIgnored" classname="app.wifianalyzer.core.CoverageTest" time="0.002"/>
+  <testcase name="ambiguousUnplacedNamesAreNotReliablePairs" classname="app.wifianalyzer.core.CoverageTest" time="0.0"/>
+  <testcase name="pairsByNameThenPosition" classname="app.wifianalyzer.core.CoverageTest" time="0.0"/>
+  <testcase name="gridAndStats" classname="app.wifianalyzer.core.CoverageTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

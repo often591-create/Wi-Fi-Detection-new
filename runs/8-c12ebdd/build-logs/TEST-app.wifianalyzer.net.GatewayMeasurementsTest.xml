@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.net.GatewayMeasurementsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:16:33.120Z" hostname="ip-10-0-135-165" time="0.005">
+  <properties/>
+  <testcase name="cancelledGatewayDoesNotStartTheNextPort" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.001"/>
+  <testcase name="externalFindingsAlsoPreserveTheirMeasurementMethod" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.0"/>
+  <testcase name="poorIcmpStillAllowsTheExistingTcpCrossCheck" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.0"/>
+  <testcase name="boundGatewaySelectsARespondingPortAndKeepsItsActualCount" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.001"/>
+  <testcase name="defaultNetworkKeepsTheExistingIcmpMeasurement" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.0"/>
+  <testcase name="missingDefaultPingStillMeansNoMeasurement" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.001"/>
+  <testcase name="tcpFailuresCannotBeExplainedAwayAsLowPriorityIcmp" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.001"/>
+  <testcase name="silentBoundGatewayCannotBorrowAnotherInterfaceToBlameTheIsp" classname="app.wifianalyzer.net.GatewayMeasurementsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
