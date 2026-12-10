@@ -1,4 +1,4 @@
-# 交接文件：WiFi分析 4.2.3
+# 交接文件：WiFi分析 4.2.4
 
 > 給接手的人或 AI。先讀 `README.md`（功能、結構、建置），再讀這份（設計決定、驗證方式、待辦）。
 
@@ -67,6 +67,8 @@
 
 - **4.2.3 外部審查（18 條）核對結果**：成立並已修的有 #1 網路綁定／換網偵測、#2 漫遊斷線只計抓到的、#4 備份還原回滾與上限、#5 下載逾時、#6 舊資料匯入、#8 資料不足、#12 重複排程、#14 每日清理、#15 續傳驗證、#16 裝置清單網路識別、#10 速度測試取消；#3 MTU 的說法不成立（無回應本來就視為失敗），但補了「掉包先重試」；#9 只在外網不佳時才會多試目標，結果是取最佳目標，未逐目標保存。**未動或需要實機／決策的**：#7 判斷門檻是固定值，需累積實測資料才能校準；#11 行動網路取樣的時間戳是讀取時間（年齡只在行動網路頁顯示）；#13 螢幕關閉時的電量需實機量測，現有「省電模式／精準模式」兩段；#17 App 需要明文 HTTP 才能下載 http 連結，已有警告對話框；#18 倉庫公開與否是使用者的決定。
 - `Judge.Net.invalid`／`Analyzer.Sample.invalid`：測試期間 `NetInfo.route()`（預設網路＋Wi-Fi 網路＋路由器位址）變了，或預設網路不是這個 Wi-Fi，該次結果不採用。
+- **4.2.4**：測速進度只由 `ToolsPage.refreshLog()` 寫到畫面（工作執行緒只設定 `live`／`barValue`，避免兩處搶著改同一個文字框）；`NetInfo.via()` 判斷預設網路類型（測速不指定網路，量的是預設網路）；`WifiMath.setWidth()` 負責把 ScanResult 的頻寬代碼轉成寬度與中心（160 MHz 常以「主 80 MHz＋整個頻道中心，相距 40 MHz」回報；真正的 80+80 以 `center2` 記第二個區塊）；`Coverage.suggest()` 找不到能維持 `BACKHAUL` 的位置就不給建議。
+- Actions：預設 `contents: read`，只有 logs（推 ci-logs）與 release 兩個 job 是 `contents: write`；**尚未把第三方 Actions 釘到 commit SHA**（建置環境查不到那些 repo 的版本碼，需要在能連 GitHub 的環境用 `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha` 取得再換）。
 - `Roaming.Event.gapMs` 是兩個取樣之間的間隔（上限），`downMs` 才是抓到斷線的跨度（下限）；判斷與報告只用 `downMs`。
 
 - **關於頁的「檢查更新」**只在使用者按下時向 `api.github.com` 查最新 Release（`core/Update` 比對 tag 的 build 號與 versionCode）；repo 改名或搬家時要改 `Update.API`／`Update.PAGE`。

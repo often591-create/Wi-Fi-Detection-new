@@ -114,24 +114,11 @@ public final class Scanner {
             n.caps = s.capabilities == null ? "" : s.capabilities;
             n.rssi = s.level;
             n.freq = s.frequency;
-            n.width = width(s.channelWidth);
-            n.center = n.width == 20 || s.centerFreq0 == 0 ? s.frequency : s.centerFreq0;
-            // 160 MHz may be reported as two 80 MHz segments; centerFreq1 is then the middle.
-            if (n.width == 160 && s.centerFreq1 > 0 && Math.abs(s.centerFreq1 - s.centerFreq0) == 40) n.center = s.centerFreq1;
+            WifiMath.setWidth(n, s.channelWidth, s.centerFreq0, s.centerFreq1);
             if (Build.VERSION.SDK_INT >= 30) n.standard = String.valueOf(NetInfo.generation(s.getWifiStandard()));
             out.add(n);
         }
         Collections.sort(out, (a, b) -> b.rssi - a.rssi);
         return out;
-    }
-
-    static int width(int code) {
-        switch (code) {
-            case 1: return 40;
-            case 2: return 80;
-            case 3: case 4: return 160;
-            case 5: return 320;
-            default: return 20;
-        }
     }
 }

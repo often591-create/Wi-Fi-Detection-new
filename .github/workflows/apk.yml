@@ -5,8 +5,9 @@ on:
     branches-ignore: [ci-logs]
   workflow_dispatch:
 
+# Least privilege: every job only reads; the two jobs that push (logs, release) ask for write themselves.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -19,6 +20,8 @@ jobs:
       signed: ${{ steps.key.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -76,6 +79,8 @@ jobs:
         api: [26, 28, 31, 34, 36]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: apk
@@ -112,6 +117,8 @@ jobs:
     needs: [build, emulator]
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # pushes the ci-logs branch
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -137,8 +144,12 @@ jobs:
     needs: [build, emulator]
     if: github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.build.outputs.signed == 'true' && needs.emulator.result == 'success'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # creates the GitHub release
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: apk

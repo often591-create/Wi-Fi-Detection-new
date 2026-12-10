@@ -179,12 +179,18 @@ public final class Coverage {
             ny = y;
             nv = v;
         }
-        // Right next to the strong spot means the signal falls off fast (a wall): still move a third of the way.
+        // Right next to the strong spot means the signal falls off fast (a wall): move a third of the way,
+        // but only if the node would still be connected there.
         if (dist(g, nx, ny, fx, fy) < 0.25 * dist(g, fx, fy, z.x, z.y)) {
-            nx = fx + (z.x - fx) / 3;
-            ny = fy + (z.y - fy) / 3;
-            nv = g.sample(nx, ny);
+            double tx = fx + (z.x - fx) / 3, ty = fy + (z.y - fy) / 3, tv = g.sample(tx, ty);
+            if (!Double.isNaN(tv) && tv >= BACKHAUL) {
+                nx = tx;
+                ny = ty;
+                nv = tv;
+            }
         }
+        // Not a single step away from the strong spot keeps the backhaul: no honest suggestion to make.
+        if (nx == fx && ny == fy) return;
         z.nodeX = nx;
         z.nodeY = ny;
         z.nodeValue = nv;

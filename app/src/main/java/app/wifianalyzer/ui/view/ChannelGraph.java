@@ -76,20 +76,24 @@ public class ChannelGraph extends View {
             boolean own = mine != null && mine.equalsIgnoreCase(n.bssid);
             int color = own ? x.getColor(R.color.own) : COLORS[i++ % COLORS.length];
             float x0 = left + (float) (n.low() - lo) * sx, x1 = left + (float) (n.high() - lo) * sx;
-            float edge = Math.min((x1 - x0) * 0.18f, 10 * d);
             float y = base - Math.max(0, Math.min(80, n.rssi + 100)) / 80f * (base - top);
-            path.reset();
-            path.moveTo(x0, base);
-            path.lineTo(x0 + edge, y);
-            path.lineTo(x1 - edge, y);
-            path.lineTo(x1, base);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor((color & 0x00ffffff) | 0x30000000);
-            c.drawPath(path, p);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(own ? 3 * d : d);
-            p.setColor(color);
-            c.drawPath(path, p);
+            // A true 80+80 channel occupies two separate blocks: draw both.
+            for (int seg = 0; seg < (n.center2 > 0 ? 2 : 1); seg++) {
+                float s0 = seg == 0 ? x0 : left + (float) (n.low2() - lo) * sx, s1 = seg == 0 ? x1 : left + (float) (n.high2() - lo) * sx;
+                float edge = Math.min((s1 - s0) * 0.18f, 10 * d);
+                path.reset();
+                path.moveTo(s0, base);
+                path.lineTo(s0 + edge, y);
+                path.lineTo(s1 - edge, y);
+                path.lineTo(s1, base);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor((color & 0x00ffffff) | 0x30000000);
+                c.drawPath(path, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(own ? 3 * d : d);
+                p.setColor(color);
+                c.drawPath(path, p);
+            }
             p.setStyle(Paint.Style.FILL);
             String name = n.hidden ? "?" : n.ssid.length() > 12 ? n.ssid.substring(0, 12) + "…" : n.ssid;
             // Strongest networks come first; skip a label that would cover an earlier one.

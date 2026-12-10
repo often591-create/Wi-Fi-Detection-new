@@ -235,6 +235,7 @@ final class WifiPage extends Page {
         WifiMath.Net own = own(mine);
         if (own != null && WifiMath.band(own.freq) == band) {
             double here = WifiMath.interference(nets, own.low(), own.high(), mine);
+            if (own.center2 > 0) here += WifiMath.interference(nets, own.low2(), own.high2(), mine);
             double best = r.isEmpty() ? here : r.get(0).score;
             if (here > best * 4 && here > 1000) b.append('\n').append(a.getString(R.string.advice_move));
             else b.append('\n').append(a.getString(R.string.advice_stay));

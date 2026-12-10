@@ -53,6 +53,19 @@ public class CoverageTest {
         assertTrue("node connected: " + z.nodeValue, z.nodeValue >= Coverage.BACKHAUL - 6);
     }
 
+    @Test public void suggestionNeverLeavesTheNodeWithoutBackhaul() {
+        // The signal collapses right next to the strong spot (a wall): a node a third of the way would be unreachable.
+        List<Idw.Point> p = Arrays.asList(new Idw.Point(0.1, 0.5, -42), new Idw.Point(0.2, 0.5, -80),
+                new Idw.Point(0.9, 0.5, -85), new Idw.Point(0.9, 0.2, -85), new Idw.Point(0.9, 0.8, -85));
+        Coverage.Grid g = Coverage.grid(p, 2, 20);
+        List<Coverage.Zone> zones = Coverage.weakZones(g, Coverage.TARGET, 0.02);
+        assertFalse(zones.isEmpty());
+        for (Coverage.Zone z : zones) {
+            Coverage.suggest(g, z);
+            if (z.hasNode()) assertTrue("node value " + z.nodeValue, z.nodeValue >= Coverage.BACKHAUL);
+        }
+    }
+
     @Test public void allGoodHasNoZones() {
         List<Idw.Point> p = Arrays.asList(new Idw.Point(0.2, 0.2, -45), new Idw.Point(0.8, 0.8, -50), new Idw.Point(0.5, 0.5, -48));
         Coverage.Grid g = Coverage.grid(p, 1, 0);

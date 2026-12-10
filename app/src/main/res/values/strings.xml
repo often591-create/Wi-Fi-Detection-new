@@ -372,6 +372,7 @@
     <string name="tool_ipv6">IPv6 check</string>
     <string name="tool_speed">Speed test (uses data)</string>
     <string name="tool_error">Error: %1$s</string>
+    <string name="tool_cancelled">Cancelled. No result was saved.</string>
     <string name="tool_cannot_run">This phone cannot run this test.</string>
     <string name="host_hint">Address or IP, e.g. 1.1.1.1</string>
     <string name="trace_note">* means that hop did not reply (common, not necessarily a fault).</string>
@@ -397,6 +398,12 @@
     <string name="speed_failed">Cannot reach the speed test server.</string>
     <string name="speed_result">Idle latency %1$s\nDownload %2$s (latency while downloading %3$s)\nUpload %4$s (latency while uploading %5$s)\nData used about %6$s</string>
     <string name="speed_bloat">Latency rose more than 100 ms while downloading: things lag when the line is full. Turn on QoS/SQM if the router has it.</string>
+    <string name="speed_via_wifi">Measured over: Wi-Fi</string>
+    <string name="speed_via_cell">Measured over: mobile data (this is the carrier network, not your Wi-Fi)</string>
+    <string name="speed_via_eth">Measured over: wired network</string>
+    <string name="speed_via_other">Measured over: another network (VPN or similar)</string>
+    <string name="speed_down_stalled">Almost no data came down, so the download figure is not reliable.</string>
+    <string name="speed_up_stalled">Almost no data went up: uploads may be throttled or blocked on this network. Try again on another network before trusting this figure.</string>
     <string name="devices_card">Devices on this network</string>
     <string name="devices_scan">Scan for devices</string>
     <string name="devices_note">Sleeping devices or devices with a firewall may not show up. Android does not let apps read other devices\' MAC addresses, so devices are identified by IP and name; tap one to name it. Only scan networks you are allowed to use.</string>
@@ -509,6 +516,8 @@
     <string name="pdf_weak_overall">Signal was weak more than 30 percent of the time: add mesh nodes, or move the router to the middle of the home or office, at least 1 m above the floor.</string>
     <string name="pdf_slow_roam">Switching nodes dropped the connection for at least 3 seconds: nodes may be too far apart, or fast roaming (802.11k/v/r) is off.</string>
     <string name="pdf_all_good">Every location is within the usable range; no changes needed.</string>
+    <string name="pdf_advice_no_data">No valid measurements were recorded, so no advice can be given. Walk the area again with the screen on.</string>
+    <string name="pdf_advice_no_marks">No locations were marked, so only the overall figures could be checked: signal was weak %1$d%% of the time, which is within the usable range. Mark the rooms you care about to get per-location advice.</string>
     <string name="pdf_scale">Ratings: excellent ≥ -50, good -51 to -60, fair -61 to -70, weak -71 to -80, very poor ≤ -81 dBm. -67 dBm or better is recommended for video calls and games.</string>
     <string name="pdf_footer">WiFi Analyzer %1$s  page %2$d</string>
 

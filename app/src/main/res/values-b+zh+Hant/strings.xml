@@ -372,6 +372,7 @@
     <string name="tool_ipv6">IPv6 檢查</string>
     <string name="tool_speed">主動測速（會用掉流量）</string>
     <string name="tool_error">出錯：%1$s</string>
+    <string name="tool_cancelled">已取消，沒有儲存結果。</string>
     <string name="tool_cannot_run">這支手機無法執行這項測試。</string>
     <string name="host_hint">網址或 IP，例如 168.95.1.1</string>
     <string name="trace_note">* 代表該站不回應（常見，不一定是故障）。</string>
@@ -397,6 +398,12 @@
     <string name="speed_failed">連不上測速伺服器。</string>
     <string name="speed_result">閒置延遲 %1$s\n下載 %2$s（下載時延遲 %3$s）\n上傳 %4$s（上傳時延遲 %5$s）\n用掉約 %6$s</string>
     <string name="speed_bloat">下載時延遲升高超過 100 ms：頻寬被占滿時會卡，路由器有 QoS／SQM 可開啟。</string>
+    <string name="speed_via_wifi">測試走的網路：Wi-Fi</string>
+    <string name="speed_via_cell">測試走的網路：行動數據（測的是電信網路，不是你的 Wi-Fi）</string>
+    <string name="speed_via_eth">測試走的網路：有線網路</string>
+    <string name="speed_via_other">測試走的網路：其他（例如 VPN）</string>
+    <string name="speed_down_stalled">幾乎沒有資料下載下來，下載數字不可信。</string>
+    <string name="speed_up_stalled">幾乎沒有資料送出去：這個網路的上傳可能被限速或被擋。換個網路再測一次，再相信這個數字。</string>
     <string name="devices_card">同網路的裝置</string>
     <string name="devices_scan">掃描同網段裝置</string>
     <string name="devices_note">休眠或開防火牆的裝置可能掃不到。Android 不允許 App 讀取其他裝置的 MAC，所以只能用 IP 與名稱辨識；點一下可以替裝置取名字。只在你有權使用的網路上掃描。</string>
@@ -509,6 +516,8 @@
     <string name="pdf_weak_overall">超過 3 成時間訊號偏弱：建議增加 Mesh 節點，或把路由器移到住家／辦公室中央、離地 1 公尺以上。</string>
     <string name="pdf_slow_roam">切換節點時至少斷線 3 秒：節點間距可能過大，或未開啟快速漫遊（802.11k/v/r）。</string>
     <string name="pdf_all_good">各點訊號都在可用範圍內，不需要調整。</string>
+    <string name="pdf_advice_no_data">沒有有效的量測資料，無法給建議。請亮著螢幕重新走一遍。</string>
+    <string name="pdf_advice_no_marks">這次沒有標記任何位置，只能檢查整體數字：訊號偏弱的時間占 %1$d%%，在可用範圍內。想知道各房間的情況，請在重要位置做標記。</string>
     <string name="pdf_scale">評級：極佳 ≥ -50、良好 -51～-60、普通 -61～-70、偏弱 -71～-80、很差 ≤ -81 dBm。視訊會議與遊戲建議 -67 dBm 以上。</string>
     <string name="pdf_footer">WiFi分析 %1$s　第 %2$d 頁</string>
 

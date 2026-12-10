@@ -149,4 +149,49 @@ public class MathTest {
         assertEquals("12 ms", Fmt.ms(12.4));
         assertEquals("-", Fmt.ms(-1));
     }
+
+    private static WifiMath.Net widthOf(int freq, int code, int c0, int c1) {
+        WifiMath.Net n = new WifiMath.Net();
+        n.freq = freq;
+        WifiMath.setWidth(n, code, c0, c1);
+        return n;
+    }
+
+    @Test public void channelWidthFromScanResult() {
+        WifiMath.Net n = widthOf(5180, 0, 0, 0);
+        assertEquals(20, n.width);
+        assertEquals(5180, n.center);
+        n = widthOf(5180, 2, 5210, 0);
+        assertEquals(80, n.width);
+        assertEquals(5210, n.center);
+        // 160 MHz as reported by most drivers: primary 80 MHz block, plus the middle of the whole channel 40 MHz away.
+        n = widthOf(5180, 3, 5210, 5250);
+        assertEquals(160, n.width);
+        assertEquals(5250, n.center);
+        assertEquals(0, n.center2);
+        // The same channel signalled as 80+80 with touching blocks is still one 160 MHz channel.
+        n = widthOf(5180, 4, 5210, 5290);
+        assertEquals(160, n.width);
+        assertEquals(5250, n.center);
+        assertEquals(0, n.center2);
+    }
+
+    @Test public void trueEightyPlusEightyKeepsTwoBlocks() {
+        WifiMath.Net n = widthOf(5180, 4, 5210, 5775);
+        assertEquals(80, n.width);
+        assertEquals(5210, n.center);
+        assertEquals(5775, n.center2);
+        assertEquals(5170, n.low(), 0);
+        assertEquals(5250, n.high(), 0);
+        assertEquals(5735, n.low2(), 0);
+        // A network on the second block overlaps; one in between does not.
+        WifiMath.Net onSecond = widthOf(5745, 0, 0, 0);
+        WifiMath.Net between = widthOf(5500, 1, 5510, 0);
+        assertEquals(20, WifiMath.overlap(n, onSecond), 0);
+        assertEquals(0, WifiMath.overlap(n, between), 0);
+        // Interference counts the second block too.
+        onSecond.rssi = -60;
+        assertTrue(WifiMath.interference(java.util.Arrays.asList(onSecond), 5735, 5815, null) > 0);
+        assertEquals(0, WifiMath.interference(java.util.Arrays.asList(onSecond), 5400, 5600, null), 0);
+    }
 }

@@ -34,7 +34,12 @@ import org.json.JSONObject;
 /** In-use analysis, network tools, devices on the network, and links to the other screens. */
 final class ToolsPage extends Page {
     private Button observe, cancel;
-    private TextView observeText, out, devices, wiredText;
+    private TextView observeText, out, devices, wiredText, liveText;
+    private android.widget.ProgressBar bar;
+    // Written by worker threads, applied to the screen only by refreshLog(): one writer, so nothing flickers.
+    private volatile String live = "";
+    private volatile int barValue = -1;
+    private String shownLog = "";
     private String shownWired = "";
     private final AtomicBoolean cancelled = new AtomicBoolean();
     private volatile boolean busy;
@@ -78,6 +83,14 @@ final class ToolsPage extends Page {
         cancel = Ui.button(a, a.getString(R.string.stop), v -> cancelled.set(true));
         cancel.setVisibility(View.GONE);
         tools.addView(cancel);
+        bar = new android.widget.ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setVisibility(View.GONE);
+        tools.addView(bar);
+        liveText = Ui.body(a, "");
+        liveText.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        liveText.setVisibility(View.GONE);
+        tools.addView(liveText);
         out = Ui.body(a, a.getString(R.string.tools_hint));
         out.setTextIsSelectable(true);
         out.setTypeface(android.graphics.Typeface.MONOSPACE);
@@ -167,7 +180,10 @@ final class ToolsPage extends Page {
         for (View b : toolButtons) b.setEnabled(false);
         cancel.setVisibility(View.VISIBLE);
         final StringBuilder log = new StringBuilder(title).append('\n');
-        out.setText(log);
+        live = "";
+        barValue = -1;
+        shownLog = log.toString();
+        out.setText(shownLog);
         new Thread(() -> {
             try {
                 job.run(log);
@@ -178,7 +194,12 @@ final class ToolsPage extends Page {
                 busy = false;
                 for (View b : toolButtons) b.setEnabled(true);
                 cancel.setVisibility(View.GONE);
-                synchronized (log) { out.setText(log); }
+                bar.setVisibility(View.GONE);
+                liveText.setVisibility(View.GONE);
+                barValue = -1;
+                live = "";
+                synchronized (log) { shownLog = log.toString(); }
+                out.setText(shownLog);
             });
         }, "tool").start();
         refreshLog(log);
@@ -186,8 +207,30 @@ final class ToolsPage extends Page {
 
     private void refreshLog(StringBuilder log) {
         if (!busy) return;
-        synchronized (log) { out.setText(log); }
+        String text;
+        synchronized (log) { text = log.toString(); }
+        // Only touch the selectable log when its text really changed, so a selection is not reset every tick.
+        if (!text.equals(shownLog)) { shownLog = text; out.setText(text); }
+        int v = barValue;
+        if (v >= 0) {
+            bar.setVisibility(View.VISIBLE);
+            bar.setProgress(v);
+            liveText.setVisibility(View.VISIBLE);
+            String l = live;
+            if (!l.contentEquals(liveText.getText())) liveText.setText(l);
+        }
         out.postDelayed(() -> refreshLog(log), 400);
+    }
+
+    /** Live progress line and bar (0..1) for a running tool; shown by refreshLog(). */
+    private void progress(int phase, double mbps, double phaseFraction) {
+        double overall = phase == SpeedTest.PHASE_LATENCY ? 0 : phase == SpeedTest.PHASE_DOWN ? 0.05 + phaseFraction * 0.5
+                : 0.55 + phaseFraction * 0.45;
+        String label = a.getString(phase == SpeedTest.PHASE_LATENCY ? R.string.speed_latency
+                : phase == SpeedTest.PHASE_DOWN ? R.string.speed_down : R.string.speed_up);
+        live = phase == SpeedTest.PHASE_LATENCY ? label
+                : label + "  " + Fmt.mbps(mbps * 1e6) + "  " + Math.round(overall * 100) + "%";
+        barValue = (int) Math.round(Math.max(0, Math.min(1, overall)) * 100);
     }
 
     private static void add(StringBuilder log, String line) {
@@ -295,27 +338,33 @@ final class ToolsPage extends Page {
         });
     }
 
+    /** Below this the transfer effectively did not happen. */
+    private static final double STALLED_MBPS = 0.05;
+
+    private static String speed(double mbps) { return mbps < 0 ? "-" : Fmt.mbps(mbps * 1e6); }
+
     private void speedTest() {
         boolean metered = NetInfo.metered(a);
         new AlertDialog.Builder(a).setTitle(R.string.tool_speed)
                 .setMessage(a.getString(metered ? R.string.speed_warn_metered : R.string.speed_warn, Prefs.speedServer(a)))
                 .setPositiveButton(R.string.start, (d, w) -> run(a.getString(R.string.tool_speed), log -> {
-                    final int[] phase = {-1};
-                    SpeedTest.Result r = SpeedTest.run(Prefs.speedServer(a), null, (p, mbps, f) -> {
-                        if (p != phase[0]) {
-                            phase[0] = p;
-                            add(log, a.getString(p == SpeedTest.PHASE_LATENCY ? R.string.speed_latency
-                                    : p == SpeedTest.PHASE_DOWN ? R.string.speed_down : R.string.speed_up));
-                        }
-                        a.runOnUiThread(() -> out.setText(log + "  " + Fmt.mbps(mbps * 1e6) + "  " + Math.round(f * 100) + "%"));
-                    }, cancelled);
+                    final int via = NetInfo.via(a);
+                    add(log, a.getString(via == NetInfo.VIA_WIFI ? R.string.speed_via_wifi
+                            : via == NetInfo.VIA_CELL ? R.string.speed_via_cell
+                            : via == NetInfo.VIA_ETHERNET ? R.string.speed_via_eth : R.string.speed_via_other));
+                    SpeedTest.Result r = SpeedTest.run(Prefs.speedServer(a), null, this::progress, cancelled);
                     if (r.error != null) {
                         add(log, a.getString(R.string.speed_failed));
                         return;
                     }
-                    add(log, a.getString(R.string.speed_result, Fmt.ms(r.idleMs), Fmt.mbps(r.downMbps * 1e6), Fmt.ms(r.downLoadedMs),
-                            Fmt.mbps(r.upMbps * 1e6), Fmt.ms(r.upLoadedMs), Fmt.size(r.bytes)));
-                    if (r.downLoadedMs > 0 && r.idleMs > 0 && r.downLoadedMs - r.idleMs > 100) add(log, a.getString(R.string.speed_bloat));
+                    if (cancelled.get()) { add(log, a.getString(R.string.tool_cancelled)); return; }
+                    add(log, a.getString(R.string.speed_result, Fmt.ms(r.idleMs), speed(r.downMbps), Fmt.ms(r.downLoadedMs),
+                            speed(r.upMbps), Fmt.ms(r.upLoadedMs), Fmt.size(r.bytes)));
+                    if (r.downMbps < STALLED_MBPS) add(log, a.getString(R.string.speed_down_stalled));
+                    if (r.upMbps < STALLED_MBPS) add(log, a.getString(R.string.speed_up_stalled));
+                    // The router advice only makes sense when the line measured is the Wi-Fi/wired one.
+                    if (via != NetInfo.VIA_CELL && r.downLoadedMs > 0 && r.idleMs > 0 && r.downLoadedMs - r.idleMs > 100)
+                        add(log, a.getString(R.string.speed_bloat));
                     JSONObject o = Json.obj();
                     Json.put(o, "idle", r.idleMs);
                     Json.put(o, "down", r.downMbps);
@@ -379,8 +428,7 @@ final class ToolsPage extends Page {
 
     private Compare.Leg leg(StringBuilder log, int name, android.net.Network n) {
         add(log, "\n" + a.getString(name));
-        Compare.Leg l = Probe.leg(a, n, (phase, mbps, f) -> a.runOnUiThread(() ->
-                out.setText(log + "  " + Fmt.mbps(mbps * 1e6) + "  " + Math.round(f * 100) + "%")), cancelled);
+        Compare.Leg l = Probe.leg(a, n, this::progress, cancelled);
         if (!l.ok) {
             add(log, a.getString(R.string.unreachable));
             return l;

@@ -495,15 +495,23 @@ final class PdfReport {
 
         para(c.getString(R.string.pdf_advice_title), 13, true);
         StringBuilder adv = new StringBuilder();
-        int weakPoints = 0;
+        int issues = 0;
         for (Store.WifiRow m : marks) if (s.adjust(m.rssi) <= -72 && m.rssi > -127) {
-            weakPoints++;
+            issues++;
             adv.append("• ").append(c.getString(R.string.pdf_weak_point, m.mark, s.adjust(m.rssi))).append('\n');
         }
-        if (n > 0 && weak * 100 / n >= 30) adv.append("• ").append(c.getString(R.string.pdf_weak_overall)).append('\n');
+        if (n > 0 && weak * 100 / n >= 30) { issues++; adv.append("• ").append(c.getString(R.string.pdf_weak_overall)).append('\n'); }
         for (Roaming.Event e : roaming.events())
-            if (e.downMs >= 3000) { adv.append("• ").append(c.getString(R.string.pdf_slow_roam)).append('\n'); break; }
-        if (weakPoints == 0 && (n == 0 || weak * 100 / n < 30)) adv.append("• ").append(c.getString(R.string.pdf_all_good)).append('\n');
+            if (e.downMs >= 3000) { issues++; adv.append("• ").append(c.getString(R.string.pdf_slow_roam)).append('\n'); break; }
+        if (issues == 0) {
+            // Never claim "no changes needed" on evidence we do not have: without samples
+            // nothing can be judged, and without marked locations only the overall share was checked.
+            int weakPct = n == 0 ? 0 : (int) Math.round(weak * 100.0 / n);
+            String line = n == 0 ? c.getString(R.string.pdf_advice_no_data)
+                    : marks.isEmpty() ? c.getString(R.string.pdf_advice_no_marks, weakPct)
+                    : c.getString(R.string.pdf_all_good);
+            adv.append("• ").append(line).append('\n');
+        }
         adv.append("\n").append(c.getString(R.string.pdf_scale));
         para(adv.toString().trim(), 10, false);
     }

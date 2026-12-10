@@ -155,6 +155,21 @@ public final class NetInfo {
 
     public static boolean metered(Context c) { return cm(c).isActiveNetworkMetered(); }
 
+    public static final int VIA_NONE = 0, VIA_WIFI = 1, VIA_CELL = 2, VIA_ETHERNET = 3, VIA_OTHER = 4;
+
+    /** Which kind of network carries the default traffic, i.e. what a speed test without an explicit network measures. */
+    public static int via(Context c) {
+        ConnectivityManager cm = cm(c);
+        Network n = cm.getActiveNetwork();
+        if (n == null) return VIA_NONE;
+        NetworkCapabilities k = cm.getNetworkCapabilities(n);
+        if (k == null) return VIA_OTHER;
+        if (k.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return VIA_WIFI;
+        if (k.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return VIA_ETHERNET;
+        if (k.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return VIA_CELL;
+        return VIA_OTHER;
+    }
+
     public static final class Conn {
         public boolean connected;
         public String ssid = "", bssid = "";
