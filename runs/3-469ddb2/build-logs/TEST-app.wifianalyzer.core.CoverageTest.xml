@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.CoverageTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:11:45.556Z" hostname="ip-10-0-132-84" time="0.051">
+  <properties/>
+  <testcase name="allGoodHasNoZones" classname="app.wifianalyzer.core.CoverageTest" time="0.016"/>
+  <testcase name="scaleFromTwoPoints" classname="app.wifianalyzer.core.CoverageTest" time="0.0"/>
+  <testcase name="beforeAfter" classname="app.wifianalyzer.core.CoverageTest" time="0.016"/>
+  <testcase name="weakZoneAndSuggestion" classname="app.wifianalyzer.core.CoverageTest" time="0.01"/>
+  <testcase name="tinyZoneIgnored" classname="app.wifianalyzer.core.CoverageTest" time="0.004"/>
+  <testcase name="pairsByNameThenPosition" classname="app.wifianalyzer.core.CoverageTest" time="0.0"/>
+  <testcase name="gridAndStats" classname="app.wifianalyzer.core.CoverageTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
