@@ -53,7 +53,6 @@ final class WifiPage extends Page {
             updateStatus();
         }
     };
-    private boolean asked;
 
     WifiPage(MainActivity a) { super(a); }
 
@@ -104,13 +103,14 @@ final class WifiPage extends Page {
 
     @Override void shown() {
         listen(true);
-        if (!Scanner.permitted(a) && !asked) {
-            asked = true;
-            a.ask(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, a.getString(R.string.why_location), () -> scan(false));
+        if (!Scanner.permitted(a) && !a.askedPermissions("wifi.scan")) {
+            a.ask(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, R.string.why_location, "wifi.scan", null);
         } else {
             scan(false);
         }
     }
+
+    void permissionsComplete() { scan(false); } // Scanner rechecks permission and the status explains denial.
 
     @Override void tick() {
         NetInfo.Conn k = NetInfo.conn(a);
@@ -258,7 +258,7 @@ final class WifiPage extends Page {
         int open = 0, weak = 0, wps = 0;
         for (WifiMath.Net n : nets) {
             List<Security.Issue> is = Security.issues(n.caps);
-            if (is.contains(Security.Issue.OPEN)) open++;
+            if (is.contains(Security.Issue.OPEN) || is.contains(Security.Issue.OWE_TRANSITION)) open++;
             if (is.contains(Security.Issue.WEP) || is.contains(Security.Issue.LEGACY)) weak++;
             if (is.contains(Security.Issue.WPS)) wps++;
         }
@@ -324,10 +324,7 @@ final class WifiPage extends Page {
         for (WifiMath.Net n : nets)
             b.append(Csv.line(t, n.ssid, n.bssid, n.rssi, n.freq, WifiMath.channel(n.freq), n.width, n.center, n.standard,
                     Security.kind(n.caps).name(), n.caps));
-        final String body = b.toString();
-        a.create("text/csv", "wifi-scan-" + Fmt.fileStamp(System.currentTimeMillis()) + ".csv", uri -> {
-            boolean ok = Share.write(a, uri, body, true);
-            Ui.message(a, a.getString(R.string.export_csv), a.getString(ok ? R.string.saved : R.string.save_failed));
-        });
+        DocumentExport.text(a, "text/csv", "wifi-scan-" + Fmt.fileStamp(System.currentTimeMillis()) + ".csv",
+                R.string.export_csv, b.toString(), true);
     }
 }

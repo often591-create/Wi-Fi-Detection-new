@@ -19,14 +19,14 @@ jobs:
     outputs:
       signed: ${{ steps.key.outputs.signed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - name: Signing key from secrets
         id: key
         env:
@@ -59,12 +59,12 @@ jobs:
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apk/ 2>/dev/null || true
           cp app/build/outputs/apk/release/app-release.apk apk/WiFiAnalyzer.apk 2>/dev/null || true
           ls -l apk > out/apks.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: build-logs
           path: out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: apk
           path: apk
@@ -78,10 +78,10 @@ jobs:
       matrix:
         api: [26, 28, 31, 34, 36]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: apk
           path: apk
@@ -96,7 +96,7 @@ jobs:
           df -h "$HOME"
       - name: Mark start
         run: mkdir -p out/api${{ matrix.api }} && echo "emulator did not finish booting" > out/api${{ matrix.api }}/result.txt
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -107,7 +107,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           script: bash tools/ci-emulator.sh out/api${{ matrix.api }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: emulator-${{ matrix.api }}
@@ -120,7 +120,7 @@ jobs:
     permissions:
       contents: write   # pushes the ci-logs branch
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: art
       - name: Push logs to the ci-logs branch
@@ -147,10 +147,10 @@ jobs:
     permissions:
       contents: write   # creates the GitHub release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: apk
           path: apk

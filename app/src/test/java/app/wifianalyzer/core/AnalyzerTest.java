@@ -38,6 +38,38 @@ public class AnalyzerTest {
         assertEquals(Finding.Code.NO_DOWNLOAD, top(run(0, 3, 3, 12, 12, 0, -40)));
     }
 
+    @Test public void trafficAndSignalDoNotSubstituteForNetworkProbes() {
+        List<Analyzer.Sample> l = run(8e6, -1, -1, -1, -1, -1, -40);
+        for (Analyzer.Sample s : l) s.gwLoss = -1;
+        Analyzer.Summary s = new Analyzer.Summary(l);
+        assertEquals(40, s.online());
+        assertEquals(0, s.gatewayMeasured);
+        assertEquals(0, s.internetMeasured);
+        assertTrue(!s.complete());
+        assertEquals(Finding.Code.NO_DATA, top(l));
+    }
+
+    @Test public void gatewayOnlyAndTooFewValidProbesAreIncomplete() {
+        List<Analyzer.Sample> l = run(8e6, 3, 5, -1, -1, -1, -40);
+        assertEquals(Finding.Code.NO_DATA, top(l));
+        assertEquals(40, new Analyzer.Summary(l).gatewayMeasured);
+        for (int i = 0; i < 3; i++) { l.get(i).extLoss = 0; l.get(i).extMs = 10; }
+        assertEquals(Finding.Code.NO_DATA, top(l));
+    }
+
+    @Test public void unknownLossCannotEstablishASourceBottleneck() {
+        for (Finding finding : Analyzer.findings(run(8e5, 3, 5, 12, 18, -1, -40)))
+            assertTrue(finding.code != Finding.Code.SOURCE_LIMIT);
+    }
+
+    @Test public void failedProbesAreMeasuredEvidenceWhileMissingProbesAreNot() {
+        List<Analyzer.Sample> l = run(8e6, 3, 5, -1, -1, 100, -40);
+        assertTrue(new Analyzer.Summary(l).complete());
+        assertEquals(Finding.Code.EXT_LOSS, top(l));
+        l.get(0).extLoss = Double.NaN;
+        assertTrue(!new Analyzer.Summary(l).complete());
+    }
+
     @Test public void dropsAndSilentRouter() {
         List<Analyzer.Sample> l = run(8e6, 3, 5, 12, 20, 0, -40);
         l.get(3).wifi = false;

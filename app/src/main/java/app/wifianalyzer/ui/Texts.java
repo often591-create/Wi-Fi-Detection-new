@@ -8,6 +8,7 @@ import app.wifianalyzer.core.Finding;
 import app.wifianalyzer.core.Fmt;
 import app.wifianalyzer.core.Security;
 import app.wifianalyzer.data.Json;
+import app.wifianalyzer.data.Store;
 import java.util.List;
 import org.json.JSONObject;
 
@@ -67,11 +68,13 @@ public final class Texts {
             case NO_WIFI: return c.getString(R.string.d_no_wifi);
             case WEAK_SIGNAL: return c.getString(R.string.d_now_dbm, n(a));
             case ROUTER_UNSTABLE:
+                if (f.arg(3) > 0) return c.getString(R.string.measure_tcp, ms(b), ms(d), pct(a));
                 return b >= 0 ? c.getString(R.string.d_loss_latency_jitter, pct(a), ms(b), ms(d)) : c.getString(R.string.d_loss, pct(a));
             case ROUTER_SLOW_PING: return c.getString(R.string.d_router_slow_ping, pct(a), ms(b), ms(d));
             case NO_INTERNET_ISP: return c.getString(R.string.d_no_internet_isp);
             case NO_INTERNET_UNKNOWN: case NO_INTERNET_ROUTER_BAD: return c.getString(R.string.d_no_internet);
             case EXT_SLOW:
+                if (f.arg(3) > 0) return c.getString(R.string.measure_tcp, ms(b), ms(d), pct(a));
                 return (a >= 0 ? c.getString(R.string.d_loss, pct(a)) + c.getString(R.string.comma) : "")
                         + c.getString(R.string.d_latency, ms(b));
             case BYPASSED: return c.getString(R.string.d_bypassed);
@@ -103,7 +106,9 @@ public final class Texts {
             case SOURCE_LIMIT: return c.getString(R.string.d_source_limit, Fmt.rate(a));
             case NO_DOWNLOAD: return c.getString(R.string.d_no_download);
             case ROAMING_GAP: return c.getString(R.string.d_roaming_gap, n(a), Fmt.one(b));
-            case NO_DATA: return c.getString(a == 1 ? R.string.d_no_data_switch : a == 2 ? R.string.d_no_data_part : R.string.d_no_data,
+            case NO_DATA:
+                if (a == 3) return c.getString(R.string.observe_probe_coverage, n(b), n(d), n(f.arg(3)));
+                return c.getString(a == 1 ? R.string.d_no_data_switch : a == 2 ? R.string.d_no_data_part : R.string.d_no_data,
                     n(b), n(d));
             case EXT_PARTIAL: return c.getString(R.string.d_ext_partial, n(a), n(b));
             default: return "";
@@ -180,7 +185,14 @@ public final class Texts {
         if (o == null) return summary == null ? "" : summary;
         List<Finding> f = Json.findings(o.optJSONArray("findings"));
         boolean serious = !f.isEmpty() && f.get(0).serious();
+        boolean incomplete = o.has("complete") && !o.optBoolean("complete");
+        for (Finding x : f) if (x.code == Finding.Code.NO_DATA || x.code == Finding.Code.TOO_SHORT) incomplete = true;
+        // Old summaries without coverage fields still cannot claim health when every probe is absent.
+        if (!o.has("complete") && o.optDouble("gwIdle", -1) < 0 && o.optDouble("gwBusy", -1) < 0
+                && o.optDouble("extIdle", -1) < 0 && o.optDouble("extBusy", -1) < 0 && !serious) incomplete = true;
+        // Missing data prevents a clean bill of health, but must not hide an observed fault.
         StringBuilder b = new StringBuilder(serious ? c.getString(R.string.main_problem, title(c, f.get(0)))
+                : incomplete ? c.getString(R.string.no_data_headline)
                 : c.getString(R.string.no_problem));
         b.append('\n').append(findings(c, f));
         int samples = o.optInt("samples");
@@ -200,10 +212,30 @@ public final class Texts {
         return b.toString();
     }
 
+    private static int validMarks(List<Store.WifiRow> rows) {
+        int count = 0;
+        for (Store.WifiRow row : rows) if (row.mark != null && row.rssi > -127) count++;
+        return count;
+    }
+
+    /** Marks remain valid survey measurements when there are no valid continuous samples. */
+    static String surveyNoSamples(Context c, List<Store.WifiRow> marks) {
+        int count = validMarks(marks);
+        return count > 0 ? c.getString(R.string.pdf_marks_only, count) : c.getString(R.string.pdf_no_samples);
+    }
+
+    /** Used only after checking the marks for weak signal; it makes no claim about unobserved time. */
+    static String surveyAdviceNoSamples(Context c, List<Store.WifiRow> marks) {
+        int count = validMarks(marks);
+        return count > 0 ? c.getString(R.string.pdf_advice_marks_only, count) : c.getString(R.string.pdf_advice_no_data);
+    }
+
     /** One line per router switch. A disconnected sample is shown as a minimum outage; otherwise only the sample spacing is known. */
     public static String roam(Context c, app.wifianalyzer.core.Roaming.Event e) {
+        if (e.sawOffline && e.downMs == 0)
+            return c.getString(R.string.roam_line_unknown, Fmt.time(e.time), e.from, e.to, e.rssiBefore, e.rssiAfter);
         return e.sawOffline
-                ? c.getString(R.string.roam_line_down, Fmt.time(e.time), e.from, e.to, Fmt.one(Math.max(e.downMs, 1000) / 1000.0), e.rssiBefore, e.rssiAfter)
+                ? c.getString(R.string.roam_line_down, Fmt.time(e.time), e.from, e.to, Fmt.one(e.downMs / 1000.0), e.rssiBefore, e.rssiAfter)
                 : c.getString(R.string.roam_line_switch, Fmt.time(e.time), e.from, e.to, e.rssiBefore, e.rssiAfter);
     }
 
@@ -228,6 +260,7 @@ public final class Texts {
         switch (k) {
             case OPEN: return c.getString(R.string.sec_open);
             case OWE: return c.getString(R.string.sec_owe);
+            case OWE_TRANSITION: return c.getString(R.string.sec_owe_transition);
             case WEP: return "WEP";
             case WPA: return "WPA";
             case WPA2: return "WPA2";
@@ -245,6 +278,7 @@ public final class Texts {
             case LEGACY: return c.getString(R.string.issue_legacy);
             case WPS: return c.getString(R.string.issue_wps);
             case NO_WPA3: return c.getString(R.string.issue_no_wpa3);
+            case OWE_TRANSITION: return c.getString(R.string.issue_owe_transition);
             default: return c.getString(R.string.issue_twin);
         }
     }
@@ -291,6 +325,7 @@ public final class Texts {
             case LINE_SLOW: return c.getString(R.string.v_line_slow);
             case LINE_LAGGY: return c.getString(R.string.v_line_laggy);
             case BLOAT: return c.getString(R.string.v_bloat);
+            case INCOMPLETE: return c.getString(R.string.v_incomplete);
             default: return c.getString(R.string.v_both_good);
         }
     }

@@ -11,6 +11,7 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +51,7 @@ public final class NetTools {
         long t = System.nanoTime();
         try {
             if (over != null) over.bindSocket(s);
-            s.connect(new InetSocketAddress(host, port), timeoutMs);
+            s.connect(new InetSocketAddress(address(over, host), port), timeoutMs);
             return (System.nanoTime() - t) / 1_000_000;
         } catch (ConnectException e) {
             return refusedOk && String.valueOf(e.getMessage()).contains("ECONNREFUSED") ? (System.nanoTime() - t) / 1_000_000 : -1;
@@ -61,22 +62,48 @@ public final class NetTools {
         }
     }
 
+    /** Socket binding does not bind hostname resolution: use the same network for both. */
+    private static InetAddress address(Network over, String host) throws UnknownHostException {
+        return over == null ? InetAddress.getByName(host) : over.getByName(host);
+    }
+
+    public static final class TcpResult {
+        public final double[] values;
+        public final int attempted;
+
+        TcpResult(double[] values, int attempted) {
+            this.values = values;
+            this.attempted = attempted;
+        }
+    }
+
+    interface TcpAttempt { long run(); }
+
     /** {loss %, average ms, jitter ms} from several TCP connections, or {100, -1, -1}. */
     public static double[] tcpSeries(Network over, String host, int port, int count) {
+        return tcpMeasurements(over, host, port, count).values;
+    }
+
+    /** Includes the actual attempt count, which may be shorter when the host never replies. */
+    public static TcpResult tcpMeasurements(Network over, String host, int port, int count) {
+        return tcpMeasurements(count, () -> tcp(over, host, port, 2000, true));
+    }
+
+    static TcpResult tcpMeasurements(int count, TcpAttempt attempt) {
         List<Long> times = new ArrayList<>();
         int tried = 0;
-        while (tried < count && !(tried >= 3 && times.isEmpty())) {
+        while (!Thread.currentThread().isInterrupted() && tried < count && !(tried >= 3 && times.isEmpty())) {
             tried++;
-            long ms = tcp(over, host, port, 2000, true);
+            long ms = attempt.run();
             if (ms >= 0) times.add(ms);
         }
-        double loss = (tried - times.size()) * 100.0 / Math.max(1, tried);
-        if (times.isEmpty()) return new double[]{loss, -1, -1};
+        double loss = tried == 0 ? 100 : (tried - times.size()) * 100.0 / tried;
+        if (times.isEmpty()) return new TcpResult(new double[]{loss, -1, -1}, tried);
         double sum = 0, dev = 0;
         for (long t : times) sum += t;
         double avg = sum / times.size();
         for (long t : times) dev += Math.abs(t - avg);
-        return new double[]{loss, avg, dev / times.size()};
+        return new TcpResult(new double[]{loss, avg, dev / times.size()}, tried);
     }
 
     /** True if the host answers ICMP, or accepts/refuses a common TCP port. */
@@ -133,7 +160,7 @@ public final class NetTools {
             if (over != null) over.bindSocket(s);
             s.setSoTimeout(3000);
             long t = System.nanoTime();
-            s.send(new DatagramPacket(q, q.length, InetAddress.getByName(server), 53));
+            s.send(new DatagramPacket(q, q.length, address(over, server), 53));
             byte[] buf = new byte[1500];
             while (true) {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);

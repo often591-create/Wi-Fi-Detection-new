@@ -6,8 +6,10 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
-/** Reads and writes the history tables. Call from any thread; SQLite serialises access. */
+/** Reads and writes history. Store.class protects each complete operation from a concurrent database replacement. */
 public final class Store {
     private Store() { }
 
@@ -27,7 +29,8 @@ public final class Store {
     }
 
     public static final class WifiRow {
-        public long t;
+        /** Stable database identity, assigned only after the row is saved. */
+        public long id = -1, t;
         public int rssi = -127, link = -1, freq;
         public String bssid = "", ssid = "", mark;
         public double x = -1, y = -1;
@@ -63,13 +66,35 @@ public final class Store {
 
     private static SQLiteDatabase r(Context c) { return Db.get(c).getReadableDatabase(); }
 
+    private static final Set<Long> RECORDINGS = new HashSet<>();
+    public enum DeleteResult { DELETED, ACTIVE, NOT_FOUND }
+
+    /** Creation and deletion use the same lock, so no live session can be deleted between these steps. */
+    public static synchronized long newRecording(Context c, String kind, String title, String site, String plan,
+                                                  double scale, String device, int offset, long before) {
+        long id = newSession(c, kind, title, site, plan, scale, device, offset, before);
+        if (id >= 0) RECORDINGS.add(id);
+        return id;
+    }
+
+    public static synchronized boolean hasRecording() { return !RECORDINGS.isEmpty(); }
+
+    /** Release the deletion guard only after all queued sample writes have finished. */
+    public static synchronized void endRecording(Context c, long id) {
+        try {
+            endSession(c, id, null);
+        } finally {
+            RECORDINGS.remove(id);
+        }
+    }
+
     // ---------- sessions ----------
 
-    public static long newSession(Context c, String kind, String title, String site, String plan) {
+    public static synchronized long newSession(Context c, String kind, String title, String site, String plan) {
         return newSession(c, kind, title, site, plan, 0, null, 0, 0);
     }
 
-    public static long newSession(Context c, String kind, String title, String site, String plan, double scale,
+    public static synchronized long newSession(Context c, String kind, String title, String site, String plan, double scale,
                                   String device, int offset, long before) {
         ContentValues v = new ContentValues();
         v.put("kind", kind);
@@ -84,14 +109,14 @@ public final class Store {
         return w(c).insert("sessions", null, v);
     }
 
-    public static void setScale(Context c, long id, double widthM) {
+    public static synchronized void setScale(Context c, long id, double widthM) {
         ContentValues v = new ContentValues();
         v.put("plan_width", widthM);
         w(c).update("sessions", v, "id=?", new String[]{String.valueOf(id)});
     }
 
     /** The newest survey that re-measures {@code id}, or null. */
-    public static Session after(Context c, long id) {
+    public static synchronized Session after(Context c, long id) {
         try (Cursor k = r(c).rawQuery("SELECT " + SESSION_COLUMNS + " FROM sessions WHERE prev=? ORDER BY started DESC LIMIT 1",
                 new String[]{String.valueOf(id)})) {
             return k.moveToFirst() ? session(k) : null;
@@ -99,7 +124,7 @@ public final class Store {
     }
 
     /** Inserts a finished session with an explicit start time (imports, one-shot results). */
-    public static long addSession(Context c, String kind, long started, long ended, String title, String summary) {
+    public static synchronized long addSession(Context c, String kind, long started, long ended, String title, String summary) {
         ContentValues v = new ContentValues();
         v.put("kind", kind);
         v.put("started", started);
@@ -109,21 +134,23 @@ public final class Store {
         return w(c).insert("sessions", null, v);
     }
 
-    public static void endSession(Context c, long id, String summary) {
+    public static synchronized void endSession(Context c, long id, String summary) {
         ContentValues v = new ContentValues();
         v.put("ended", System.currentTimeMillis());
         if (summary != null) v.put("summary", summary);
         w(c).update("sessions", v, "id=?", new String[]{String.valueOf(id)});
     }
 
-    public static void update(Context c, long id, String column, String value) {
+    public static synchronized void update(Context c, long id, String column, String value) {
         ContentValues v = new ContentValues();
         v.put(column, value);
         w(c).update("sessions", v, "id=?", new String[]{String.valueOf(id)});
     }
 
-    public static void deleteSession(Context c, long id) {
-        w(c).delete("sessions", "id=?", new String[]{String.valueOf(id)});
+    public static synchronized DeleteResult deleteSession(Context c, long id) {
+        if (RECORDINGS.contains(id)) return DeleteResult.ACTIVE;
+        return w(c).delete("sessions", "id=?", new String[]{String.valueOf(id)}) > 0
+                ? DeleteResult.DELETED : DeleteResult.NOT_FOUND;
     }
 
     private static Session session(Cursor k) {
@@ -146,7 +173,7 @@ public final class Store {
 
     private static final String SESSION_COLUMNS = "id, kind, started, ended, title, site, note, summary, plan, plan_width, device, calib, prev";
 
-    public static Session session(Context c, long id) {
+    public static synchronized Session session(Context c, long id) {
         try (Cursor k = r(c).rawQuery("SELECT " + SESSION_COLUMNS + " FROM sessions WHERE id=?",
                 new String[]{String.valueOf(id)})) {
             return k.moveToFirst() ? session(k) : null;
@@ -154,17 +181,17 @@ public final class Store {
     }
 
     /** Newest first; kind null means all kinds. */
-    public static List<Session> sessions(Context c, String kind, int limit) {
+    public static synchronized List<Session> sessions(Context c, String kind, int limit) {
         List<Session> out = new ArrayList<>();
-        String where = kind == null ? "" : " WHERE kind=?";
+        String where = kind == null ? "" : "cell".equals(kind) ? " WHERE kind IN ('cell1','cell2')" : " WHERE kind=?";
         try (Cursor k = r(c).rawQuery("SELECT " + SESSION_COLUMNS + " FROM sessions" + where
-                + " ORDER BY started DESC LIMIT " + limit, kind == null ? null : new String[]{kind})) {
+                + " ORDER BY started DESC LIMIT " + limit, kind == null || "cell".equals(kind) ? null : new String[]{kind})) {
             while (k.moveToNext()) out.add(session(k));
         }
         return out;
     }
 
-    public static int sampleCount(Context c, Session s) {
+    public static synchronized int sampleCount(Context c, Session s) {
         String table = s.kind.startsWith("cell") ? "cell_samples" : "wifi_samples";
         try (Cursor k = r(c).rawQuery("SELECT COUNT(*) FROM " + table + " WHERE session=?",
                 new String[]{String.valueOf(s.id)})) {
@@ -174,7 +201,7 @@ public final class Store {
 
     // ---------- Wi-Fi samples ----------
 
-    public static void addWifi(Context c, long session, WifiRow row) {
+    public static synchronized long addWifi(Context c, long session, WifiRow row) {
         ContentValues v = new ContentValues();
         v.put("session", session);
         v.put("t", row.t);
@@ -186,13 +213,14 @@ public final class Store {
         v.put("mark", row.mark);
         v.put("x", row.x);
         v.put("y", row.y);
-        w(c).insert("wifi_samples", null, v);
+        row.id = w(c).insert("wifi_samples", null, v);
+        return row.id;
     }
 
-    public static List<WifiRow> wifiRows(Context c, long session) {
+    public static synchronized List<WifiRow> wifiRows(Context c, long session) {
         List<WifiRow> out = new ArrayList<>();
-        try (Cursor k = r(c).rawQuery("SELECT t, rssi, link, freq, bssid, ssid, mark, x, y FROM wifi_samples"
-                + " WHERE session=? ORDER BY t, rowid", new String[]{String.valueOf(session)})) {
+        try (Cursor k = r(c).rawQuery("SELECT t, rssi, link, freq, bssid, ssid, mark, x, y, id FROM wifi_samples"
+                + " WHERE session=? ORDER BY t, id", new String[]{String.valueOf(session)})) {
             while (k.moveToNext()) {
                 WifiRow w = new WifiRow();
                 w.t = k.getLong(0);
@@ -204,20 +232,27 @@ public final class Store {
                 w.mark = k.getString(6);
                 w.x = k.isNull(7) ? -1 : k.getDouble(7);
                 w.y = k.isNull(8) ? -1 : k.getDouble(8);
+                w.id = k.getLong(9);
                 out.add(w);
             }
         }
         return out;
     }
 
-    public static void deleteMark(Context c, long session, long t) {
-        w(c).delete("wifi_samples", "session=? AND t=? AND mark IS NOT NULL",
+    public static synchronized int deleteMark(Context c, long session, long t) {
+        return w(c).delete("wifi_samples", "session=? AND t=? AND mark IS NOT NULL",
                 new String[]{String.valueOf(session), String.valueOf(t)});
+    }
+
+    public static synchronized int deleteMarkById(Context c, long session, long id) {
+        if (id < 0) return 0;
+        return w(c).delete("wifi_samples", "session=? AND id=? AND mark IS NOT NULL",
+                new String[]{String.valueOf(session), String.valueOf(id)});
     }
 
     // ---------- cell samples ----------
 
-    public static void addCell(Context c, long session, CellRow row) {
+    public static synchronized long addCell(Context c, long session, CellRow row) {
         ContentValues v = new ContentValues();
         v.put("session", session);
         v.put("t", row.t);
@@ -233,10 +268,10 @@ public final class Store {
         v.put("plmn", row.plmn);
         if (!Double.isNaN(row.lat)) { v.put("lat", row.lat); v.put("lon", row.lon); }
         v.put("mark", row.mark);
-        w(c).insert("cell_samples", null, v);
+        return w(c).insert("cell_samples", null, v);
     }
 
-    public static List<CellRow> cellRows(Context c, long session) {
+    public static synchronized List<CellRow> cellRows(Context c, long session) {
         List<CellRow> out = new ArrayList<>();
         try (Cursor k = r(c).rawQuery("SELECT t, type, rsrp, rsrq, sinr, pci, channel, band, cell, area, plmn, lat, lon, mark"
                 + " FROM cell_samples WHERE session=? ORDER BY t, rowid", new String[]{String.valueOf(session)})) {
@@ -263,7 +298,7 @@ public final class Store {
 
     // ---------- background monitor ----------
 
-    public static void addMonitor(Context c, MonitorRow m) {
+    public static synchronized void addMonitor(Context c, MonitorRow m) {
         ContentValues v = new ContentValues();
         v.put("t", m.t);
         v.put("rssi", m.rssi);
@@ -276,7 +311,7 @@ public final class Store {
         w(c).insert("monitor", null, v);
     }
 
-    public static List<MonitorRow> monitor(Context c, long since) {
+    public static synchronized List<MonitorRow> monitor(Context c, long since) {
         List<MonitorRow> out = new ArrayList<>();
         try (Cursor k = r(c).rawQuery("SELECT t, rssi, link, gw, ext, loss, bad, bssid FROM monitor WHERE t>=? ORDER BY t",
                 new String[]{String.valueOf(since)})) {
@@ -296,7 +331,7 @@ public final class Store {
         return out;
     }
 
-    public static void addAlert(Context c, String code, int score, String args, String text) {
+    public static synchronized void addAlert(Context c, String code, int score, String args, String text) {
         ContentValues v = new ContentValues();
         v.put("t", System.currentTimeMillis());
         v.put("code", code);
@@ -306,15 +341,15 @@ public final class Store {
         w(c).insert("alerts", null, v);
     }
 
-    public static void addAlertAt(Context c, long t, String code, String text) {
+    public static synchronized long addAlertAt(Context c, long t, String code, String text) {
         ContentValues v = new ContentValues();
         v.put("t", t);
         v.put("code", code);
         v.put("text", text);
-        w(c).insert("alerts", null, v);
+        return w(c).insert("alerts", null, v);
     }
 
-    public static List<Alert> alerts(Context c, int limit) {
+    public static synchronized List<Alert> alerts(Context c, int limit) {
         List<Alert> out = new ArrayList<>();
         try (Cursor k = r(c).rawQuery("SELECT t, code, score, args, text FROM alerts ORDER BY t DESC LIMIT " + limit, null)) {
             while (k.moveToNext()) {
@@ -331,7 +366,7 @@ public final class Store {
     }
 
     /** Drops monitor rows and alerts older than the retention period; recorded sessions are kept. */
-    public static void prune(Context c, int days) {
+    public static synchronized void prune(Context c, int days) {
         String before = String.valueOf(System.currentTimeMillis() - days * 86_400_000L);
         w(c).delete("monitor", "t<?", new String[]{before});
         w(c).delete("alerts", "t<?", new String[]{before});
@@ -340,7 +375,7 @@ public final class Store {
     // ---------- devices ----------
 
     /** Records a device seen now; returns true if it was never seen on this network before. */
-    public static boolean seeDevice(Context c, String network, String ip, String name) {
+    public static synchronized boolean seeDevice(Context c, String network, String ip, String name) {
         long now = System.currentTimeMillis();
         SQLiteDatabase db = w(c);
         boolean known;
@@ -365,7 +400,7 @@ public final class Store {
      * Carries a device list recorded under an older network key over to the current one, once: only when nothing is
      * recorded under the new key yet, so two networks are never merged by this call.
      */
-    public static void migrateDevices(Context c, String oldKey, String newKey) {
+    public static synchronized void migrateDevices(Context c, String oldKey, String newKey) {
         if (oldKey.equals(newKey)) return;
         SQLiteDatabase db = w(c);
         try (Cursor k = db.rawQuery("SELECT 1 FROM devices WHERE network=? LIMIT 1", new String[]{newKey})) {
@@ -374,7 +409,7 @@ public final class Store {
         db.execSQL("UPDATE OR IGNORE devices SET network=? WHERE network=?", new String[]{newKey, oldKey});
     }
 
-    public static List<Device> devices(Context c, String network) {
+    public static synchronized List<Device> devices(Context c, String network) {
         List<Device> out = new ArrayList<>();
         try (Cursor k = r(c).rawQuery("SELECT ip, name, label, first, last, network FROM devices WHERE network=?",
                 new String[]{network})) {
@@ -392,7 +427,7 @@ public final class Store {
         return out;
     }
 
-    public static void labelDevice(Context c, String network, String ip, String label) {
+    public static synchronized void labelDevice(Context c, String network, String ip, String label) {
         ContentValues v = new ContentValues();
         v.put("label", label);
         w(c).update("devices", v, "ip=? AND network=?", new String[]{ip, network});

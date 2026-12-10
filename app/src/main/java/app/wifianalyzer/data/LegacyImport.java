@@ -34,27 +34,37 @@ import java.util.Set;
 public final class LegacyImport {
     private LegacyImport() { }
 
-    public static synchronized void run(Context c) {
-        SharedPreferences p = c.getSharedPreferences("migration", Context.MODE_PRIVATE);
-        if (p.getBoolean("v2", false)) return;
-        Set<String> done = new HashSet<>(p.getStringSet("done", new HashSet<String>()));
-        File legacy = new File(c.getFilesDir(), "legacy");
-        importDir(c, new File(c.getFilesDir(), "logs"), Store.WIFI, legacy, p, done);
-        importDir(c, new File(c.getFilesDir(), "cell1"), Store.CELL1, legacy, p, done);
-        importDir(c, new File(c.getFilesDir(), "cell2"), Store.CELL2, legacy, p, done);
-        importAlerts(c, new File(c.getFilesDir(), "alerts.txt"), legacy, p, done);
-        String report = c.getSharedPreferences("observe", Context.MODE_PRIVATE).getString("report", "");
-        if (!report.isEmpty() && !done.contains("observe-report") && !exists(c, "SELECT 1 FROM sessions WHERE kind=? AND summary=? LIMIT 1",
-                Store.OBSERVE, report)) {
-            long now = System.currentTimeMillis();
-            if (Store.addSession(c, Store.OBSERVE, now, now, null, report) >= 0) remember(p, done, "observe-report");
+    public static void run(Context c) {
+        synchronized (Store.class) {
+            SharedPreferences p = c.getSharedPreferences("migration", Context.MODE_PRIVATE);
+            // Older releases set v2 even after a failed file. Always retry files still in the source directories.
+            Set<String> done = new HashSet<>(p.getStringSet("done", new HashSet<String>()));
+            File legacy = new File(c.getFilesDir(), "legacy");
+            boolean complete = importDir(c, new File(c.getFilesDir(), "logs"), Store.WIFI, legacy, p, done);
+            complete &= importDir(c, new File(c.getFilesDir(), "cell1"), Store.CELL1, legacy, p, done);
+            complete &= importDir(c, new File(c.getFilesDir(), "cell2"), Store.CELL2, legacy, p, done);
+            complete &= importAlerts(c, new File(c.getFilesDir(), "alerts.txt"), legacy, p, done);
+            String report = c.getSharedPreferences("observe", Context.MODE_PRIVATE).getString("report", "");
+            if (!report.isEmpty() && !done.contains("observe-report")) {
+                try {
+                    long now = System.currentTimeMillis();
+                    boolean saved = exists(c, "SELECT 1 FROM sessions WHERE kind=? AND summary=? LIMIT 1", Store.OBSERVE, report)
+                            || Store.addSession(c, Store.OBSERVE, now, now, null, report) >= 0;
+                    complete &= saved && remember(p, done, "observe-report");
+                } catch (RuntimeException e) {
+                    complete = false;
+                }
+            }
+            p.edit().putBoolean("v2", complete).commit();
         }
-        p.edit().putBoolean("v2", true).apply();
     }
 
-    private static void remember(SharedPreferences p, Set<String> done, String key) {
+    private static boolean remember(SharedPreferences p, Set<String> done, String key) {
+        Set<String> next = new HashSet<>(done);
+        next.add(key);
+        if (!p.edit().putStringSet("done", next).commit()) return false;
         done.add(key);
-        p.edit().putStringSet("done", new HashSet<>(done)).commit();
+        return true;
     }
 
     private static boolean exists(Context c, String sql, String... args) {
@@ -116,9 +126,10 @@ public final class LegacyImport {
         return out;
     }
 
-    private static void importDir(Context c, File dir, String kind, File legacy, SharedPreferences p, Set<String> done) {
+    private static boolean importDir(Context c, File dir, String kind, File legacy, SharedPreferences p, Set<String> done) {
         File[] files = dir.listFiles();
-        if (files == null) return;
+        if (files == null) return !dir.exists();
+        boolean complete = true;
         for (File f : files) {
             if (!f.getName().endsWith(".csv")) continue;
             String key = dir.getName() + "/" + f.getName();
@@ -129,44 +140,64 @@ public final class LegacyImport {
                 try {
                     rows = parse(f, kind, start);
                 } catch (IOException e) {
+                    complete = false;
                     continue;   // unreadable now: leave it where it is
                 }
                 // Nothing usable in a file that has content: keep it untouched for manual rescue.
-                if (rows.good == 0 && rows.bad > 0) continue;
+                if (rows.good == 0 && rows.bad > 0) { complete = false; continue; }
                 long ended = f.lastModified();
                 // Already in the database (an earlier run was cut off before it could note the file).
                 if (rows.good > 0 && !exists(c, "SELECT 1 FROM sessions WHERE kind=? AND started=? AND ended=? LIMIT 1",
-                        kind, String.valueOf(start), String.valueOf(ended)) && !store(c, kind, start, ended, rows)) continue;
-                remember(p, done, key);
+                        kind, String.valueOf(start), String.valueOf(ended)) && !store(c, kind, start, ended, rows)) {
+                    complete = false;
+                    continue;
+                }
+                if (!remember(p, done, key)) { complete = false; continue; }
             }
-            move(f, new File(legacy, dir.getName()));
+            complete &= move(f, new File(legacy, dir.getName()));
         }
+        return complete;
     }
 
     /** One session with all its rows in one transaction. False if anything failed (nothing is kept then). */
     private static boolean store(Context c, String kind, long start, long ended, Rows rows) {
-        SQLiteDatabase d = Db.get(c).getWritableDatabase();
-        d.beginTransaction();
+        SQLiteDatabase d;
         try {
-            long id = Store.addSession(c, kind, start, ended, null, null);
-            if (id < 0) return false;
-            for (Store.WifiRow w : rows.wifi) Store.addWifi(c, id, w);
-            for (Store.CellRow x : rows.cell) Store.addCell(c, id, x);
-            d.setTransactionSuccessful();
-            return true;
+            d = Db.get(c).getWritableDatabase();
+            d.beginTransaction();
         } catch (RuntimeException e) {
             return false;
-        } finally {
-            d.endTransaction();
         }
+        boolean saved = false;
+        try {
+            long id = Store.addSession(c, kind, start, ended, null, null);
+            if (id < 0) throw new IllegalStateException("cannot save imported session");
+            for (Store.WifiRow w : rows.wifi)
+                if (Store.addWifi(c, id, w) < 0) throw new IllegalStateException("cannot save imported sample");
+            for (Store.CellRow x : rows.cell)
+                if (Store.addCell(c, id, x) < 0) throw new IllegalStateException("cannot save imported sample");
+            d.setTransactionSuccessful();
+            saved = true;
+        } catch (RuntimeException e) {
+            saved = false;
+        } finally {
+            try { d.endTransaction(); } catch (RuntimeException e) { saved = false; }
+        }
+        return saved;
     }
 
-    private static void importAlerts(Context c, File f, File legacy, SharedPreferences p, Set<String> done) {
-        if (!f.exists()) return;
-        if (!done.contains("alerts.txt") && !exists(c, "SELECT 1 FROM alerts WHERE code=? LIMIT 1", "LEGACY")) {
+    private static boolean importAlerts(Context c, File f, File legacy, SharedPreferences p, Set<String> done) {
+        if (!f.exists()) return true;
+        if (!done.contains("alerts.txt")) {
             int year = Calendar.getInstance().get(Calendar.YEAR);
-            SQLiteDatabase d = Db.get(c).getWritableDatabase();
-            d.beginTransaction();
+            SQLiteDatabase d;
+            try {
+                d = Db.get(c).getWritableDatabase();
+                d.beginTransaction();
+            } catch (RuntimeException e) {
+                return false;
+            }
+            boolean saved = false;
             try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
                 for (String line; (line = r.readLine()) != null; ) {
                     if (line.length() < 12) continue;
@@ -176,31 +207,35 @@ public final class LegacyImport {
                     } catch (ParseException e) {
                         t = f.lastModified();
                     }
-                    Store.addAlertAt(c, t, "LEGACY", line.substring(11).trim());
+                    String text = line.substring(11).trim();
+                    if (!exists(c, "SELECT 1 FROM alerts WHERE code=? AND t=? AND text=? LIMIT 1",
+                            "LEGACY", String.valueOf(t), text) && Store.addAlertAt(c, t, "LEGACY", text) < 0)
+                        throw new IllegalStateException("cannot save imported alert");
                 }
                 d.setTransactionSuccessful();
+                saved = true;
             } catch (IOException | RuntimeException e) {
-                return;   // nothing was kept; the file stays for the next start
+                saved = false;
             } finally {
-                d.endTransaction();
+                try { d.endTransaction(); } catch (RuntimeException e) { saved = false; }
             }
+            if (!saved) return false;   // nothing was kept; the file stays for the next start
         }
-        remember(p, done, "alerts.txt");
-        move(f, legacy);
+        return remember(p, done, "alerts.txt") && move(f, legacy);
     }
 
     /** Moves a file; if that is not possible, copies it and removes the original only once the copy is complete. */
-    static void move(File f, File dir) {
-        if (!dir.isDirectory() && !dir.mkdirs()) return;
+    static boolean move(File f, File dir) {
+        if (!dir.isDirectory() && !dir.mkdirs()) return false;
         File to = new File(dir, f.getName());
-        if (f.renameTo(to)) return;
+        if (f.renameTo(to)) return true;
         try (InputStream in = new FileInputStream(f); OutputStream o = new FileOutputStream(to)) {
             byte[] buf = new byte[1 << 14];
             for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
         } catch (IOException e) {
             to.delete();
-            return;   // keep the original
+            return false;   // keep the original
         }
-        if (to.length() == f.length()) f.delete();
+        return to.length() == f.length() && f.delete();
     }
 }

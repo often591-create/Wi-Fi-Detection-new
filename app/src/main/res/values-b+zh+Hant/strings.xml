@@ -424,7 +424,7 @@
 
     <!-- download -->
     <string name="dl_title">下載模式</string>
-    <string name="dl_intro">貼上大檔案的直接下載連結，用多條連線同時下載。螢幕關閉或切到別的 App 也會繼續；網路斷線會等最多 30 分鐘，恢復後自動續傳。</string>
+    <string name="dl_intro">貼上大型檔案的直接下載連結。支援安全續傳時會使用多條連線，否則從頭下載。螢幕關閉或切到別的 App 也會繼續；網路中斷會等待最多 30 分鐘。</string>
     <string name="dl_paste">從剪貼簿貼上</string>
     <string name="dl_hash_hint">SHA-256（選填，下載完會自動比對）</string>
     <string name="dl_threads">同時連線數（越多不一定越快）</string>
@@ -496,8 +496,11 @@
     <!-- PDF -->
     <string name="pdf_title">Wi-Fi 場勘報告</string>
     <string name="pdf_summary_title">摘要</string>
-    <string name="pdf_summary">%1$d 筆量測　最低 %2$d／平均 %3$d／最高 %4$d dBm\n%5$d%% 的時間低於 -72 dBm（偏弱）　標記點 %6$d 個　切換路由器 %7$d 次</string>
+    <string name="pdf_summary">%1$d 筆連續取樣　最低 %2$d／平均 %3$d／最高 %4$d dBm\n%5$d%% 的取樣低於 -72 dBm（偏弱）　標記點 %6$d 個　切換路由器 %7$d 次</string>
     <string name="pdf_no_samples">沒有有效的量測資料</string>
+    <string name="pdf_marks_only">%1$d 個有效標記點；沒有有效的連續取樣，無法計算連續統計。</string>
+    <string name="pdf_no_continuous_samples">沒有有效的連續取樣</string>
+    <string name="pdf_advice_marks_only">%1$d 個有效標記點未見明顯弱訊號；沒有連續取樣，無法判斷弱訊號持續時間或漫遊情況。</string>
     <string name="pdf_heatmap_title">訊號分布</string>
     <string name="pdf_heatmap_note">分布圖是依標記點以距離加權推估，離標記點越遠越不準；沒有上色的地方是離量測點太遠、無法推估。</string>
     <string name="pdf_points_title">各點量測結果</string>
@@ -513,11 +516,11 @@
     <string name="pdf_roaming_title">切換路由器／Mesh 節點</string>
     <string name="pdf_advice_title">建議</string>
     <string name="pdf_weak_point">「%1$s」訊號 %2$d dBm 偏弱：可在附近加 Mesh 節點，或調整路由器位置與天線方向。</string>
-    <string name="pdf_weak_overall">超過 3 成時間訊號偏弱：建議增加 Mesh 節點，或把路由器移到住家／辦公室中央、離地 1 公尺以上。</string>
+    <string name="pdf_weak_overall">超過 3 成連續取樣的訊號偏弱：可考慮增加 Mesh 節點，或把路由器移到住家／辦公室中央、離地 1 公尺以上。</string>
     <string name="pdf_slow_roam">切換節點時至少斷線 3 秒：節點間距可能過大，或未開啟快速漫遊（802.11k/v/r）。</string>
-    <string name="pdf_all_good">各點訊號都在可用範圍內，不需要調整。</string>
+    <string name="pdf_all_good">各標記點未見明顯弱訊號；實際使用品質仍需確認速度、延遲與干擾。</string>
     <string name="pdf_advice_no_data">沒有有效的量測資料，無法給建議。請亮著螢幕重新走一遍。</string>
-    <string name="pdf_advice_no_marks">這次沒有標記任何位置，只能檢查整體數字：訊號偏弱的時間占 %1$d%%，在可用範圍內。想知道各房間的情況，請在重要位置做標記。</string>
+    <string name="pdf_advice_no_marks">這次沒有標記位置。連續取樣中訊號偏弱占 %1$d%%；請在重要位置做標記，才能提供各房間的建議。</string>
     <string name="pdf_scale">評級：極佳 ≥ -50、良好 -51～-60、普通 -61～-70、偏弱 -71～-80、很差 ≤ -81 dBm。視訊會議與遊戲建議 -67 dBm 以上。</string>
     <string name="pdf_footer">WiFi分析 %1$s　第 %2$d 頁</string>
 
@@ -609,10 +612,10 @@
     <string name="v_wifi_laggy">Wi-Fi 到路由器的延遲或掉包明顯比網路線差：訊號、干擾或路由器 Wi-Fi 負載太高。</string>
     <string name="v_wired_slower">網路線反而比 Wi-Fi 慢：多半是轉接頭（USB 2.0 只有約 100～300 Mbps）、網路線或路由器網孔速率不足。</string>
     <string name="v_wired_100m">網路線卡在約 100 Mbps：網路線（可能只有 4 芯或太舊）、轉接頭或路由器網孔只跑百兆。換 Cat5e 以上的線和 1000M 轉接頭。</string>
-    <string name="v_line_slow">網路線也只有簽約速率的一半以下：問題在寬頻線路或數據機，不是 Wi-Fi。可在數據機直接測，仍慢請聯絡電信業者。</string>
-    <string name="v_line_laggy">連網路線到外網都延遲高或掉包：問題在寬頻線路或電信業者，Wi-Fi 改善不了。</string>
+    <string name="v_line_slow">網路線與 Wi-Fi 都測到簽約速率的一半以下，可能有共同瓶頸，例如測試伺服器、路由器或寬頻線路。請換伺服器重測，再到數據機測試，確認原因後再處理。</string>
+    <string name="v_line_laggy">有線連線的外網測試也有高延遲或掉包。請檢查測試目標、網路轉接器、路由器與寬頻線路；單憑這次結果還不能確定是哪個設備故障。</string>
     <string name="v_bloat">滿載時延遲大增（緩衝膨脹）：有人下載或上傳時打遊戲、視訊會卡。可在路由器開啟 QoS／SQM。</string>
-    <string name="v_both_good">網路線和 Wi-Fi 都正常，表現接近。</string>
+    <string name="v_both_good">已完成的測量未發現明顯問題，兩種連線在本次測試的表現接近。</string>
     <string name="floor_hint">樓層或區域，例如：3F、會議室</string>
     <string name="edit_site">專案名稱</string>
     <string name="project_report">整個專案報告（%1$d 個樓層／區域）</string>
@@ -637,7 +640,7 @@
         <item>評級</item>
     </string-array>
     <string name="pdf_overall">整體達標率 %1$d%%，評級：%2$s</string>
-    <string name="pdf_target_note">達標＝標記點訊號 ≥ -67 dBm，可順暢視訊會議與網路電話。評級：A＝九成以上達標，B＝七成五以上，C＝五成以上，其餘為 D。</string>
+    <string name="pdf_target_note">達標＝標記點訊號 ≥ -67 dBm，僅作訊號覆蓋目標；實際通話品質仍受干擾、容量、延遲與丟包影響。評級：A＝九成以上達標，B＝七成五以上，C＝五成以上，其餘為 D。</string>
     <string name="pdf_top_issues">最需要改善的位置</string>
     <string name="grade_a">A 優良</string>
     <string name="grade_b">B 良好</string>
@@ -682,9 +685,9 @@
     <string name="pdf_area_of">（量測範圍約 %1$d m²）</string>
     <string name="pdf_zones_title">弱區與建議位置</string>
     <string name="pdf_zone">弱區 %1$s：%2$s，最弱 %3$d dBm。</string>
-    <string name="pdf_node">建議在圖上「建議%1$s」附近加一台 Mesh 節點或無線基地台（AP），該處推估訊號 %2$s dBm，新節點仍能和主機穩定連線%3$s。</string>
+    <string name="pdf_node">圖上「建議%1$s」附近可列為候選安裝點，該處推估訊號 %2$s dBm%3$s。安裝後仍須實測回傳連線與實際效能。</string>
     <string name="pdf_node_far">；離最近的強訊號處約 %1$s m</string>
-    <string name="pdf_zones_note">建議位置的推法：從最近的強訊號處往弱區走，選在推估訊號仍有 -62 dBm 以上的最遠處，讓新節點本身也收得好。推估不知道牆壁、樓板與家具的材質，裝好後請用「改善後再量一次」確認。</string>
+    <string name="pdf_zones_note">建議位置：從最近的強訊號處往弱區走，選擇推估訊號仍有 -62 dBm 以上的最遠位置。推估未納入牆壁、樓板與家具材質；安裝後請用「改善後再量一次」確認。</string>
     <string name="pdf_compare_title">Wi-Fi 改善前後對照報告</string>
     <string name="pdf_compare_meta">客戶／專案：%1$s\n樓層／區域：%2$s\n改善前：%3$s　%4$s\n改善後：%5$s　%6$s\n量測人員：%7$s\n公司：%8$s\n聯絡方式：%9$s</string>
     <string name="pdf_compare_devices">兩次量測用的手機或校正值不同，數值已各自套用校正；未校正的手機之間可能相差 5–10 dB，比較時請留意。</string>
@@ -704,8 +707,8 @@
     <string name="cmp_verdict_better">達標比例由 %1$s 提升到 %2$s，改善後評級：%3$s。</string>
     <string name="cmp_verdict_worse">達標比例由 %1$s 降到 %2$s，改善後反而變差，請檢查新設備的位置與設定。</string>
     <string name="cmp_verdict_same">前後差異不大（改善後達標 %1$s）。</string>
-    <string name="cmp_verdict_none">量測點不足，無法比較達標比例。</string>
-    <string name="cmp_area_note">推估達標面積只計算兩次都有量到的範圍，不會因為改善後多量了幾個點而灌水。達標＝推估訊號 ≥ -67 dBm，可順暢視訊會議與網路電話。</string>
+    <string name="cmp_verdict_none">沒有共同量測範圍或可靠的配對量測點，無法判定是否改善。</string>
+    <string name="cmp_area_note">推估達標面積只比較兩次都有量到的範圍。達標＝推估訊號 ≥ -67 dBm，代表訊號覆蓋目標，不能單獨保證通話品質。</string>
     <string name="cmp_before_map">改善前</string>
     <string name="cmp_after_map">改善後</string>
     <string name="cmp_points_title">同一位置前後比較</string>
@@ -750,4 +753,13 @@
     <string name="restore_no_space">儲存空間不足，無法安全還原。現有資料沒有變動，請先清出空間再試。</string>
     <string name="restore_failed">還原過程失敗，已復原；現有資料沒有變動。</string>
     <string name="monitor_switched">%1$s　檢查期間網路切換了，這次不記錄</string>
+    <string name="observe_probe_coverage">有效路由器測試 %1$d 筆、外網測試 %2$d 筆、已連線取樣 %3$d 筆。缺少的測試不能用來判定連線正常。</string>
+    <string name="roam_line_unknown">%1$s　%2$s → %3$s　有觀察到斷線，持續時間未知（%4$d → %5$d dBm）</string>
+    <string name="v_incomplete">部分測速或連線測試未完成。以下保留已量到的結果，但資料不足以判定兩種連線都正常。</string>
+    <string name="cmp_pairs_note">這項結論只比較已配對的量測位置，其他位置新增的點不計入；評級僅代表這些位置。</string>
+    <string name="cmp_independent_note">表格分別描述兩次場勘。未配對的點、弱區與切換次數可能來自不同範圍或時長，不能單獨證明改善。</string>
+    <string name="cmp_matched_pass">配對測點達標率（%1$d 個位置）</string>
+    <string name="dl_existing_job">已有另一筆下載正在進行或等待繼續，請先完成或取消，再開始這筆下載。</string>
+    <string name="cmp_scale_changed">兩次圖面比例尺不同，推估面積使用的插值距離不一致，因此只以可靠的配對測量值進行比較。</string>
+    <string name="dl_unverified_ranges">伺服器沒有提供可靠的檔案版本識別。未填預期 SHA-256 時會使用單一連線，中斷後從頭下載；提供可信的 SHA-256 才能驗證續傳內容。</string>
 </resources>

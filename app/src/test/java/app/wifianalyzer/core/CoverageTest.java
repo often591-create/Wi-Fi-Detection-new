@@ -107,4 +107,62 @@ public class CoverageTest {
         assertEquals(-70, p.get(1).before, 0);
         assertFalse(p.get(1).before == p.get(1).after);
     }
+
+    @Test public void separateAreasCannotProveImprovement() {
+        List<Idw.Point> left = Arrays.asList(new Idw.Point(0.05, 0.2, -80),
+                new Idw.Point(0.05, 0.5, -80), new Idw.Point(0.05, 0.8, -80));
+        List<Idw.Point> right = Arrays.asList(new Idw.Point(0.95, 0.2, -45),
+                new Idw.Point(0.95, 0.5, -45), new Idw.Point(0.95, 0.8, -45));
+        Coverage.Comparison result = Coverage.compare(Coverage.grid(left, 2, 100),
+                Coverage.grid(right, 2, 100), java.util.Collections.emptyList(), Coverage.TARGET);
+        assertEquals(Coverage.Comparison.Basis.NONE, result.basis);
+        assertEquals(-1, result.before, 0);
+        assertEquals(-1, result.after, 0);
+    }
+
+    @Test public void extraUnmatchedPointsCannotInflatePairedConclusion() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("desk", 0.2, 0.2, -80));
+        List<Coverage.Mark> after = Arrays.asList(new Coverage.Mark("desk", 0.2, 0.2, -80),
+                new Coverage.Mark("new point", 0.9, 0.9, -40));
+        Coverage.Comparison result = Coverage.compare(null, null, Coverage.pairs(before, after, 1, .05), Coverage.TARGET);
+        assertEquals(Coverage.Comparison.Basis.PAIRS, result.basis);
+        assertEquals(1, result.count);
+        assertEquals(0, result.before, 0);
+        assertEquals(0, result.after, 0);
+    }
+
+    @Test public void repeatedNameAtDifferentPositionIsNotTheSameSpot() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("point 1", 0.1, 0.1, -80));
+        List<Coverage.Mark> after = Arrays.asList(new Coverage.Mark("point 1", 0.9, 0.9, -40));
+        assertTrue(Coverage.pairs(before, after, 1, .05).isEmpty());
+    }
+
+    @Test public void ambiguousUnplacedNamesAreNotReliablePairs() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("room", -1, -1, -80),
+                new Coverage.Mark("room", -1, -1, -50));
+        assertTrue(Coverage.pairs(before, Arrays.asList(new Coverage.Mark("room", -1, -1, -40)), 1, .05).isEmpty());
+    }
+
+    @Test public void commonAreaRemainsAValidComparison() {
+        Coverage.Grid before = Coverage.grid(leftStrong(), 2, 20);
+        List<Idw.Point> improved = new ArrayList<>();
+        for (Idw.Point p : leftStrong()) improved.add(new Idw.Point(p.x, p.y, -50));
+        Coverage.Comparison result = Coverage.compare(before, Coverage.grid(improved, 2, 20),
+                java.util.Collections.emptyList(), Coverage.TARGET);
+        assertEquals(Coverage.Comparison.Basis.AREA, result.basis);
+        assertTrue(result.count > 0);
+        assertTrue(result.after > result.before);
+    }
+
+    @Test public void changedScaleAloneCannotProveSignalImprovement() {
+        List<Idw.Point> points = Arrays.asList(new Idw.Point(.1, .2, -67), new Idw.Point(.1, .5, -67),
+                new Idw.Point(.1, .8, -67), new Idw.Point(.4, .2, -85),
+                new Idw.Point(.4, .5, -85), new Idw.Point(.4, .8, -85));
+        List<Coverage.Pair> pairs = new ArrayList<>();
+        for (Idw.Point p : points) pairs.add(new Coverage.Pair("same spot", p.value, p.value));
+        Coverage.Comparison result = Coverage.compare(Coverage.grid(points, 2, 20),
+                Coverage.grid(points, 2, 100), pairs, Coverage.TARGET);
+        assertEquals(Coverage.Comparison.Basis.PAIRS, result.basis);
+        assertEquals(result.before, result.after, 0);
+    }
 }

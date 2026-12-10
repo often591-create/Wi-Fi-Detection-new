@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="measure_tcp">TCP：%1$s，變動 %2$s，連線失敗 %3$s</string>
+    <string name="measure_tcp_short">TCP：%1$s</string>
+    <string name="sec_owe_transition">開放／OWE 過渡模式</string>
+    <string name="issue_owe_transition">相容模式也允許未加密連線。所有裝置都支援時，可改用僅 OWE 模式。</string>
+</resources>

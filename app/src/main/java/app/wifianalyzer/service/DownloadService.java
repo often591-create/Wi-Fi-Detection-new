@@ -31,6 +31,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.channels.FileChannel;
 import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Keeps a download running in the foreground, with the screen off too. When the network drops for
@@ -49,6 +52,7 @@ public class DownloadService extends Service {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile Downloader job;
+    private volatile Downloader.Cancellation cancellation = new Downloader.Cancellation();
     private volatile FileChannel channel;
     private volatile boolean pauseWanted, cancelWanted;
     private final Object networkLock = new Object();
@@ -87,8 +91,7 @@ public class DownloadService extends Service {
             if (!running) { stopSelf(); return START_NOT_STICKY; }
             if (CANCEL.equals(action)) cancelWanted = true; else pauseWanted = true;
             status = getString(R.string.dl_stopping);
-            Downloader d = job;
-            if (d != null) d.stop();
+            cancellation.stop();
             synchronized (networkLock) { networkLock.notifyAll(); }
             return START_NOT_STICKY;
         }
@@ -103,6 +106,7 @@ public class DownloadService extends Service {
         running = true;
         waiting = false;
         pauseWanted = cancelWanted = false;
+        cancellation = new Downloader.Cancellation();
         status = getString(R.string.dl_connecting);
         percent = -1;
         new Thread(this::loop, "download").start();
@@ -113,18 +117,11 @@ public class DownloadService extends Service {
     @Override public void onTimeout(int startId, int type) {
         pauseWanted = true;
         status = getString(R.string.dl_timeout);
-        Downloader d = job;
-        if (d != null) d.stop();   // also cuts the open connections, so the download thread ends within a moment
+        cancellation.stop();
         synchronized (networkLock) { networkLock.notifyAll(); }
-        // The system wants stopSelf() within seconds. The thread normally gets there first; this is the safety net.
-        ui.postDelayed(() -> {
-            if (running) {
-                Downloader j = job;
-                if (j != null) save(j);
-                Notify.background(this);
-                stopSelf();
-            }
-        }, 3000);
+        // Do not depend on a slow provider or hash read finishing before Android's grace period.
+        Notify.background(this);
+        stopSelf();
     }
 
     private void loop() {
@@ -188,7 +185,8 @@ public class DownloadService extends Service {
             waiting = false;
         }
         // Give the new network a moment to settle before reconnecting.
-        try { Thread.sleep(2000); } catch (InterruptedException ignored) { }
+        for (int i = 0; i < 10 && !pauseWanted && !cancelWanted; i++)
+            try { Thread.sleep(200); } catch (InterruptedException ignored) { break; }
         return !pauseWanted && !cancelWanted && usable(metered);
     }
 
@@ -213,7 +211,7 @@ public class DownloadService extends Service {
             wake.acquire(12 * 3_600_000L);
             wifi.acquire();
             Downloader.Opener opener = opener(this, s.getBoolean("metered", false));
-            Downloader.Info info = Downloader.probe(opener, s.getString("url", ""));
+            Downloader.Info info = Downloader.probe(opener, s.getString("url", ""), cancellation);
             long[] progress = parse(s.getString("progress", ""));
             String oldTag = s.getString("tag", "");
             if (progress != null) {
@@ -227,7 +225,8 @@ public class DownloadService extends Service {
             if (file == null) throw new SecurityException();
             FileChannel out = new FileOutputStream(file.getFileDescriptor()).getChannel();
             channel = out;
-            final Downloader d = new Downloader(opener, info, out, progress);
+            final Downloader d = new Downloader(opener, info, out, progress, cancellation,
+                    !s.getString("sha256", "").trim().isEmpty());
             long have = d.received.get();
             if (have == 0) out.truncate(0);
             total = info.size;
@@ -239,21 +238,29 @@ public class DownloadService extends Service {
             if (pauseWanted || cancelWanted) d.stop();
             lastBytes = have;
             lastTime = System.nanoTime();
-            Runnable tick = new Runnable() {
-                @Override public void run() {
-                    if (job != d) return;
-                    report(d);
-                    ui.postDelayed(this, 1000);
-                }
-            };
-            ui.post(tick);
-            String error = d.run(s.getInt("threads", 8));
-            job = null;
-            ui.removeCallbacks(tick);
+            // SAF force() can be slow. Keep checkpoints off the main looper so Pause and onTimeout
+            // can always stop the network and stopSelf immediately.
+            ScheduledExecutorService reports = Executors.newSingleThreadScheduledExecutor();
+            reports.scheduleWithFixedDelay(() -> { if (job == d) report(d); }, 0, 1000, TimeUnit.MILLISECONDS);
+            String error;
+            try { error = d.run(s.getInt("threads", 8)); }
+            finally {
+                job = null;
+                reports.shutdown();
+                // Finish any older checkpoint before the final force/save or closing its file.
+                boolean interrupted = Thread.interrupted();
+                while (!reports.isTerminated()) try { reports.awaitTermination(1, TimeUnit.SECONDS); }
+                catch (InterruptedException e) { interrupted = true; }
+                if (interrupted) Thread.currentThread().interrupt();
+            }
             boolean complete = d.complete();
             if (complete) {
                 if (info.size >= 0) out.truncate(info.size);
                 out.force(true);
+                if (out.size() != d.received.get()) {
+                    s.edit().remove("progress").apply();
+                    throw new Downloader.Fatal(Downloader.CANNOT_WRITE);
+                }
             } else if (info.ranges) {
                 out.force(false);
                 save(d);
@@ -266,7 +273,7 @@ public class DownloadService extends Service {
                     ParcelFileDescriptor rd = getContentResolver().openFileDescriptor(Uri.parse(s.getString("uri", "")), "r");
                     if (rd == null) throw new SecurityException();
                     try (FileChannel in = new ParcelFileDescriptor.AutoCloseInputStream(rd).getChannel()) {
-                        String actual = Downloader.sha256(in, size);
+                        String actual = Downloader.sha256(in, size, cancellation);
                         if (!actual.equals(expected)) return new String[]{getString(R.string.dl_hash_bad, actual), "failed"};
                         check = getString(R.string.dl_hash_ok);
                     }
@@ -281,6 +288,8 @@ public class DownloadService extends Service {
         } catch (SecurityException e) {
             return new String[]{getString(R.string.dl_no_permission), "failed"};
         } catch (Exception e) {
+            if (pauseWanted || cancelWanted || cancellation.isStopped())
+                return new String[]{getString(R.string.dl_paused), "paused"};
             if (String.valueOf(e.getMessage()).contains("unmetered")) return new String[]{getString(R.string.dl_no_wifi), "network"};
             return new String[]{getString(R.string.dl_failed, e.getClass().getSimpleName()), "network"};
         } finally {
@@ -298,34 +307,56 @@ public class DownloadService extends Service {
         speed = speed == 0 ? current : speed * 0.6 + current * 0.4;
         lastBytes = bytes;
         lastTime = now;
-        // Data first, then the progress that claims it, so a power cut never resumes past unwritten data.
+        // Snapshot first: workers may write more while force() runs. Never persist newer, unflushed progress.
+        String saved = snapshot(d);
         try {
             FileChannel c = channel;
-            if (c != null) c.force(false);
+            if (c != null) {
+                c.force(false);
+                state(this).edit().putString("progress", saved).apply();
+            }
         } catch (IOException ignored) {
         }
-        save(d);
         percent = total > 0 ? (int) (bytes * 100 / total) : -1;
         String left = "";
         if (total > 0 && speed > 1000) left = app.wifianalyzer.data.Lang.fw(this, "　") + getString(R.string.dl_left, Fmt.clock((long) ((total - bytes) / speed)));
         String text = Fmt.size(bytes) + (total > 0 ? " / " + Fmt.size(total) : "") + "\n"
                 + Fmt.rate(speed) + app.wifianalyzer.data.Lang.fw(this, "（") + Fmt.mbps(speed * 8) + app.wifianalyzer.data.Lang.fw(this, "）") + left;
-        if (!pauseWanted && !cancelWanted) status = text;
-        Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(text.replace('\n', ' '), percent));
+        if (job == d && !pauseWanted && !cancelWanted) {
+            status = text;
+            Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(text.replace('\n', ' '), percent));
+        }
     }
 
     private void save(Downloader d) {
+        state(this).edit().putString("progress", snapshot(d)).apply();
+    }
+
+    private static String snapshot(Downloader d) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < d.done.length(); i++) b.append(i == 0 ? "" : ",").append(d.done.get(i));
-        state(this).edit().putString("progress", b.toString()).apply();
+        return b.toString();
     }
 
     private static long[] parse(String s) {
         if (s.isEmpty()) return null;
         String[] p = s.split(",");
         long[] out = new long[p.length];
-        for (int i = 0; i < p.length; i++) out[i] = Long.parseLong(p[i]);
+        try {
+            for (int i = 0; i < p.length; i++) out[i] = Long.parseLong(p[i]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
         return out;
+    }
+
+    @Override public void onDestroy() {
+        if (running) {
+            pauseWanted = true;
+            cancellation.stop();
+            synchronized (networkLock) { networkLock.notifyAll(); }
+        }
+        super.onDestroy();
     }
 
     private Notification progress(String text, int pct) {

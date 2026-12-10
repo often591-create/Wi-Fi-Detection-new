@@ -111,9 +111,13 @@ public class HeatmapView extends View {
         if (plan != null) c.drawBitmap(plan, null, frame, p); else c.drawRect(frame, p);
         if (heat != null) c.drawBitmap(heat, null, frame, new Paint(Paint.FILTER_BITMAP_FLAG));
         p.setTextSize(11 * d);
+        // Fix the measured/node positions first. Text is placed only after all rings and tags are
+        // known, so a later suggested node cannot paint over an earlier measurement's RSSI.
+        List<RectF> occupied = new ArrayList<>();
         for (int i = 0; i < points.size(); i++) {
             Idw.Point pt = points.get(i);
             float x = frame.left + (float) pt.x * frame.width(), y = frame.top + (float) pt.y * frame.height();
+            occupied.add(new RectF(x - 8 * d, y - 8 * d, x + 8 * d, y + 8 * d));
             p.setStyle(Paint.Style.FILL);
             p.setColor(color(pt.value, 255));
             c.drawCircle(x, y, 7 * d, p);
@@ -121,43 +125,51 @@ public class HeatmapView extends View {
             p.setStrokeWidth(1.5f * d);
             p.setColor(0xff000000);
             c.drawCircle(x, y, 7 * d, p);
-            p.setStyle(Paint.Style.FILL);
-            String label = (i < labels.size() ? labels.get(i) + " " : "") + Math.round(pt.value);
-            float w = p.measureText(label);
-            // Near the right edge the label goes on the left of the point, so it is not cut off.
-            float left = x + 13 * d + w > frame.right ? x - 13 * d - w : x + 9 * d;
-            p.setColor(0xccffffff);
-            c.drawRect(left, y - 9 * d, left + w + 4 * d, y + 5 * d, p);
-            p.setColor(0xff000000);
-            c.drawText(label, left + 2 * d, y + 2 * d, p);
         }
-        if (zones != null)
-            for (int i = 0; i < zones.size(); i++) zone(c, frame, zones.get(i), (char) ('A' + i), d, weakLabel, nodeLabel, points);
+        if (zones != null) {
+            for (Coverage.Zone z : zones) if (z.hasNode()) {
+                float x = frame.left + (float) z.nodeX * frame.width(), y = frame.top + (float) z.nodeY * frame.height();
+                occupied.add(new RectF(x - 10 * d, y - 10 * d, x + 10 * d, y + 10 * d));
+                node(c, frame, z, d);
+            }
+        }
+        // Keep annotations out of the existing scale legend too.
+        if (widthM > 0) occupied.add(new RectF(frame.left + 6 * d, frame.bottom - 28 * d,
+                frame.left + (float) (scaleLength(widthM) / widthM * frame.width()) + 14 * d, frame.bottom - 5 * d));
+        if (zones != null) for (int i = 0; i < zones.size(); i++)
+            zoneTags(c, frame, zones.get(i), (char) ('A' + i), d, weakLabel, nodeLabel, occupied);
+        p.setStyle(Paint.Style.FILL);
+        Paint.FontMetrics metrics = p.getFontMetrics();
+        float height = metrics.descent - metrics.ascent + 4 * d;
+        for (int i = 0; i < points.size(); i++) {
+            Idw.Point pt = points.get(i);
+            float x = frame.left + (float) pt.x * frame.width(), y = frame.top + (float) pt.y * frame.height();
+            String name = i < labels.size() && labels.get(i) != null ? labels.get(i).replace('\n', ' ').replace('\r', ' ').trim() : "";
+            String value = (name.isEmpty() ? "" : " ") + Math.round(pt.value);
+            String label = fitLabel(p, name, value, Math.min(120 * d, frame.width() - 8 * d));
+            float width = p.measureText(label) + 4 * d;
+            RectF box = placeLabel(frame, new RectF(x + 10 * d, y - height / 2, x + 10 * d + width, y + height / 2),
+                    x, y, 10 * d, occupied, d);
+            occupied.add(box);
+            p.setColor(0xccffffff);
+            c.drawRect(box, p);
+            p.setColor(0xff000000);
+            c.drawText(label, box.left + 2 * d, box.top + 2 * d - metrics.ascent, p);
+        }
         if (widthM > 0) scaleBar(c, frame, widthM, d);
     }
 
-    private static void tag(Canvas c, Paint p, String s, float x, float y, int fg, int bg, float d) {
-        float w = p.measureText(s);
+    private static void tag(Canvas c, Paint p, String s, RectF box, int fg, int bg, float d) {
         p.setStyle(Paint.Style.FILL);
         p.setColor(bg);
-        c.drawRoundRect(new RectF(x - w / 2 - 4 * d, y - 10 * d, x + w / 2 + 4 * d, y + 4 * d), 3 * d, 3 * d, p);
+        c.drawRoundRect(box, 3 * d, 3 * d, p);
         p.setColor(fg);
-        c.drawText(s, x - w / 2, y, p);
+        c.drawText(s, box.left + 4 * d, box.top + 2 * d - p.getFontMetrics().ascent, p);
     }
 
-    /** A weak zone's letter at its centre, and the suggested spot as a blue ring with an arrow from the strong side. */
-    private static void zone(Canvas c, RectF f, Coverage.Zone z, char letter, float d, String weakLabel, String nodeLabel,
-                             List<Idw.Point> points) {
+    /** Suggested coordinates and the arrow are geometry, independent of annotation placement. */
+    private static void node(Canvas c, RectF f, Coverage.Zone z, float d) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setTextSize(11 * d);
-        p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        float zx = f.left + (float) z.x * f.width(), zy = f.top + (float) z.y * f.height();
-        // Keep the zone's tag off the measured points and their labels: move it up or down until it is clear.
-        float w = p.measureText((weakLabel == null ? "" : weakLabel) + letter) / 2 + 60 * d;
-        for (int tries = 0; tries < 6 && near(points, f, zx, zy, w, 14 * d); tries++)
-            zy += (tries % 2 == 0 ? -1 : 1) * (tries + 1) * 16 * d;
-        tag(c, p, (weakLabel == null ? "" : weakLabel) + letter, zx, zy, 0xffffffff, 0xddc53030, d);
-        if (!z.hasNode()) return;
         float nx = f.left + (float) z.nodeX * f.width(), ny = f.top + (float) z.nodeY * f.height();
         if (!Double.isNaN(z.fromX)) {
             float fx = f.left + (float) z.fromX * f.width(), fy = f.top + (float) z.fromY * f.height();
@@ -173,21 +185,74 @@ public class HeatmapView extends View {
         c.drawCircle(nx, ny, 9 * d, p);
         p.setColor(0xffffffff);
         c.drawCircle(nx, ny, 4 * d, p);
-        tag(c, p, (nodeLabel == null ? "" : nodeLabel) + letter, nx, ny - 13 * d, 0xffffffff, 0xdd0b72b9, d);
     }
 
-    private static boolean near(List<Idw.Point> points, RectF f, float x, float y, float dx, float dy) {
-        for (Idw.Point pt : points) {
-            float px = f.left + (float) pt.x * f.width(), py = f.top + (float) pt.y * f.height();
-            if (Math.abs(px - x) < dx && Math.abs(py - y) < dy) return true;
+    private static void zoneTags(Canvas c, RectF f, Coverage.Zone z, char letter, float d, String weakLabel, String nodeLabel,
+                                 List<RectF> occupied) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextSize(11 * d);
+        p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        float height = p.getFontMetrics().descent - p.getFontMetrics().ascent + 4 * d;
+        String weak = fitLabel(p, weakLabel == null ? "" : weakLabel, String.valueOf(letter), f.width() - 12 * d);
+        float width = p.measureText(weak) + 8 * d;
+        float x = f.left + (float) z.x * f.width(), y = f.top + (float) z.y * f.height();
+        RectF box = placeLabel(f, new RectF(x - width / 2, y - height / 2, x + width / 2, y + height / 2),
+                x, y, 3 * d, occupied, d);
+        tag(c, p, weak, box, 0xffffffff, 0xddc53030, d);
+        occupied.add(box);
+        if (!z.hasNode()) return;
+        String node = fitLabel(p, nodeLabel == null ? "" : nodeLabel, String.valueOf(letter), f.width() - 12 * d);
+        width = p.measureText(node) + 8 * d;
+        x = f.left + (float) z.nodeX * f.width(); y = f.top + (float) z.nodeY * f.height();
+        box = placeLabel(f, new RectF(x - width / 2, y - 13 * d - height, x + width / 2, y - 13 * d),
+                x, y, 13 * d, occupied, d);
+        tag(c, p, node, box, 0xffffffff, 0xdd0b72b9, d);
+        occupied.add(box);
+    }
+
+    /** Truncate only the name/prefix; the RSSI or zone letter remains visible. */
+    private static String fitLabel(Paint p, String prefix, String suffix, float width) {
+        if (p.measureText(prefix + suffix) <= width) return prefix + suffix;
+        String tail = "…" + suffix;
+        if (p.measureText(tail) > width) return suffix.trim();
+        int length = p.breakText(prefix, true, Math.max(0, width - p.measureText(tail)), null);
+        if (length > 0 && Character.isHighSurrogate(prefix.charAt(length - 1))) length--;
+        return prefix.substring(0, length) + tail;
+    }
+
+    /** Try nearby sides/corners, clamped inside the plan; use the least overlap on a crowded map. */
+    private static RectF placeLabel(RectF f, RectF preferred, float x, float y, float gap, List<RectF> occupied, float d) {
+        float w = preferred.width(), h = preferred.height();
+        float[][] positions = {{preferred.left, preferred.top}, {x + gap, y - h / 2}, {x - gap - w, y - h / 2},
+                {x - w / 2, y - gap - h}, {x - w / 2, y + gap},
+                {x + gap, y - gap - h}, {x - gap - w, y - gap - h}, {x + gap, y + gap}, {x - gap - w, y + gap}};
+        RectF best = null;
+        float least = Float.MAX_VALUE;
+        for (float[] position : positions) {
+            float left = Math.max(f.left + 2 * d, Math.min(position[0], f.right - 2 * d - w));
+            float top = Math.max(f.top + 2 * d, Math.min(position[1], f.bottom - 2 * d - h));
+            RectF candidate = new RectF(left, top, left + w, top + h);
+            float overlap = 0;
+            for (RectF used : occupied) {
+                float dx = Math.min(candidate.right, used.right + d) - Math.max(candidate.left, used.left - d);
+                float dy = Math.min(candidate.bottom, used.bottom + d) - Math.max(candidate.top, used.top - d);
+                if (dx > 0 && dy > 0) overlap += dx * dy;
+            }
+            if (overlap < least) { best = candidate; least = overlap; }
+            if (overlap == 0) break;
         }
-        return false;
+        return best;
+    }
+
+    private static double scaleLength(double widthM) {
+        double target = widthM / 5, len = 1;
+        for (double step : new double[]{0.5, 1, 2, 5, 10, 20, 50, 100}) if (step <= target) len = step;
+        return len;
     }
 
     /** A 1-2-5 length of about a fifth of the plan, bottom left. */
     private static void scaleBar(Canvas c, RectF f, double widthM, float d) {
-        double target = widthM / 5, len = 1;
-        for (double step : new double[]{0.5, 1, 2, 5, 10, 20, 50, 100}) if (step <= target) len = step;
+        double len = scaleLength(widthM);
         float px = (float) (len / widthM * f.width()), x = f.left + 10 * d, y = f.bottom - 10 * d;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(0xccffffff);

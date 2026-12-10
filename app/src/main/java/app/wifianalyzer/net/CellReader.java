@@ -152,7 +152,7 @@ public final class CellReader {
             CellInfo serving = null;
             for (CellInfo ci : cells) {
                 if (ci.isRegistered()) {
-                    if (serving == null && (s.plmn.isEmpty() || s.plmn.equals(plmn(ci)))) serving = ci;
+                    if (serving == null && (s.plmn.isEmpty() || matchesOperator(ci, s.plmn))) serving = ci;
                     continue;
                 }
                 Neighbour n = new Neighbour();
@@ -168,25 +168,41 @@ public final class CellReader {
         new Handler(Looper.getMainLooper()).post(() -> cb.done(s));
     }
 
-    private static String plmn(CellInfo ci) {
-        if (Build.VERSION.SDK_INT < 28) return "";
+    @SuppressWarnings("deprecation")
+    private static boolean matchesOperator(CellInfo ci, String operator) {
         if (ci instanceof CellInfoLte) {
             CellIdentityLte id = ((CellInfoLte) ci).getCellIdentity();
-            return CellMath.plmn(id.getMccString(), id.getMncString());
+            return Build.VERSION.SDK_INT >= 28
+                    ? operator.equals(CellMath.plmn(id.getMccString(), id.getMncString()))
+                    : legacyPlmnMatches(operator, id.getMcc(), id.getMnc());
         }
         if (Build.VERSION.SDK_INT >= 29 && ci instanceof CellInfoNr) {
             CellIdentityNr id = (CellIdentityNr) ((CellInfoNr) ci).getCellIdentity();
-            return CellMath.plmn(id.getMccString(), id.getMncString());
+            return operator.equals(CellMath.plmn(id.getMccString(), id.getMncString()));
         }
         if (ci instanceof CellInfoWcdma) {
             CellIdentityWcdma id = ((CellInfoWcdma) ci).getCellIdentity();
-            return CellMath.plmn(id.getMccString(), id.getMncString());
+            return Build.VERSION.SDK_INT >= 28
+                    ? operator.equals(CellMath.plmn(id.getMccString(), id.getMncString()))
+                    : legacyPlmnMatches(operator, id.getMcc(), id.getMnc());
         }
         if (ci instanceof CellInfoGsm) {
             CellIdentityGsm id = ((CellInfoGsm) ci).getCellIdentity();
-            return CellMath.plmn(id.getMccString(), id.getMncString());
+            return Build.VERSION.SDK_INT >= 28
+                    ? operator.equals(CellMath.plmn(id.getMccString(), id.getMncString()))
+                    : legacyPlmnMatches(operator, id.getMcc(), id.getMnc());
         }
-        return "";
+        return false;
+    }
+
+    /** Android 8 exposes numeric MCC/MNC only. Compare their parts without guessing the MNC's width. */
+    static boolean legacyPlmnMatches(String operator, int mcc, int mnc) {
+        if (operator == null || (operator.length() != 5 && operator.length() != 6)
+                || mcc < 0 || mcc > 999 || mnc < 0 || mnc > 999) return false;
+        for (int i = 0; i < operator.length(); i++)
+            if (operator.charAt(i) < '0' || operator.charAt(i) > '9') return false;
+        return Integer.parseInt(operator.substring(0, 3)) == mcc
+                && Integer.parseInt(operator.substring(3)) == mnc;
     }
 
     /** Fills either the serving-cell snapshot or a neighbour entry. */

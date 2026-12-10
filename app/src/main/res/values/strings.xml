@@ -424,7 +424,7 @@
 
     <!-- download -->
     <string name="dl_title">Download mode</string>
-    <string name="dl_intro">Paste a direct download link to a large file to download it over several connections at once. It continues with the screen off or in other apps; if the network drops, it waits up to 30 minutes and resumes automatically.</string>
+    <string name="dl_intro">Paste a direct link to a large file. Multiple connections are used when safe resume is supported; otherwise downloads restart from the beginning. Downloads continue with the screen off or in other apps and wait up to 30 minutes after a network drop.</string>
     <string name="dl_paste">Paste from clipboard</string>
     <string name="dl_hash_hint">SHA-256 (optional, checked when done)</string>
     <string name="dl_threads">Connections (more is not always faster)</string>
@@ -496,8 +496,11 @@
     <!-- PDF -->
     <string name="pdf_title">Wi-Fi Site Survey Report</string>
     <string name="pdf_summary_title">Summary</string>
-    <string name="pdf_summary">%1$d measurements  min %2$d / avg %3$d / max %4$d dBm\n%5$d%% of the time below -72 dBm (weak)  %6$d marks  %7$d router switches</string>
+    <string name="pdf_summary">Continuous samples: %1$d  min %2$d / avg %3$d / max %4$d dBm\nSamples below -72 dBm (weak): %5$d%%  Marks: %6$d  Router switches: %7$d</string>
     <string name="pdf_no_samples">No valid measurements</string>
+    <string name="pdf_marks_only">Valid marked locations: %1$d. No valid continuous samples, so continuous statistics are unavailable.</string>
+    <string name="pdf_no_continuous_samples">No valid continuous samples</string>
+    <string name="pdf_advice_marks_only">Valid marked locations: %1$d; none showed an obviously weak signal. Without continuous samples, weak-signal duration and roaming cannot be assessed.</string>
     <string name="pdf_heatmap_title">Signal map</string>
     <string name="pdf_heatmap_note">The map is estimated from the marks by distance weighting and gets less accurate farther from them; uncoloured areas are too far from any measurement to estimate.</string>
     <string name="pdf_points_title">Measurements by location</string>
@@ -513,11 +516,11 @@
     <string name="pdf_roaming_title">Router / mesh node switches</string>
     <string name="pdf_advice_title">Recommendations</string>
     <string name="pdf_weak_point">\"%1$s\" is weak at %2$d dBm: add a mesh node nearby, or adjust the router position and antennas.</string>
-    <string name="pdf_weak_overall">Signal was weak more than 30 percent of the time: add mesh nodes, or move the router to the middle of the home or office, at least 1 m above the floor.</string>
+    <string name="pdf_weak_overall">Signal was weak in more than 30 percent of continuous samples: consider mesh nodes, or move the router to the middle of the home or office, at least 1 m above the floor.</string>
     <string name="pdf_slow_roam">Switching nodes dropped the connection for at least 3 seconds: nodes may be too far apart, or fast roaming (802.11k/v/r) is off.</string>
-    <string name="pdf_all_good">Every location is within the usable range; no changes needed.</string>
+    <string name="pdf_all_good">No obviously weak signal was found at the marked locations. Check throughput, latency and interference to assess actual performance.</string>
     <string name="pdf_advice_no_data">No valid measurements were recorded, so no advice can be given. Walk the area again with the screen on.</string>
-    <string name="pdf_advice_no_marks">No locations were marked, so only the overall figures could be checked: signal was weak %1$d%% of the time, which is within the usable range. Mark the rooms you care about to get per-location advice.</string>
+    <string name="pdf_advice_no_marks">No locations were marked. Signal was weak in %1$d%% of continuous samples; mark the locations you care about to get per-room advice.</string>
     <string name="pdf_scale">Ratings: excellent ≥ -50, good -51 to -60, fair -61 to -70, weak -71 to -80, very poor ≤ -81 dBm. -67 dBm or better is recommended for video calls and games.</string>
     <string name="pdf_footer">WiFi Analyzer %1$s  page %2$d</string>
 
@@ -609,10 +612,10 @@
     <string name="v_wifi_laggy">Wi-Fi latency or loss to the router is clearly worse than the cable: signal, interference, or a busy router radio.</string>
     <string name="v_wired_slower">The cable is slower than Wi-Fi: usually the adapter (USB 2.0 manages about 100–300 Mbps), the cable, or the router port.</string>
     <string name="v_wired_100m">The cable is stuck at about 100 Mbps: the cable (maybe only 4 wires or old), the adapter or the router port runs at 100M. Use Cat5e or better and a gigabit adapter.</string>
-    <string name="v_line_slow">Even the cable gets less than half the subscribed speed: the line or modem is at fault, not the Wi-Fi. Test at the modem; if still slow, contact your provider.</string>
-    <string name="v_line_laggy">Even over the cable the internet has high latency or loss: the line or provider is at fault; better Wi-Fi will not help.</string>
+    <string name="v_line_slow">Both connections measured less than half the subscribed speed. A shared bottleneck is possible, including the test server, router or broadband link. Repeat against another server and test at the modem before assigning a cause.</string>
+    <string name="v_line_laggy">The wired internet probe also has high latency or loss. Check the test destination, wired adapter, router and broadband link; this test alone does not identify the faulty component.</string>
     <string name="v_bloat">Latency jumps when the line is full (bufferbloat): games and video calls stutter while someone downloads or uploads. Turn on QoS/SQM in the router.</string>
-    <string name="v_both_good">Both the cable and Wi-Fi are fine and perform similarly.</string>
+    <string name="v_both_good">The completed measurements found no clear problem on either connection; their performance is similar in this test.</string>
     <string name="floor_hint">Floor or area, e.g. 3F, meeting room</string>
     <string name="edit_site">Project name</string>
     <string name="project_report">Whole project report (%1$d floors / areas)</string>
@@ -637,7 +640,7 @@
         <item>Grade</item>
     </string-array>
     <string name="pdf_overall">Overall pass rate %1$d%%, grade: %2$s</string>
-    <string name="pdf_target_note">Pass = signal at a mark of -67 dBm or better, enough for smooth video and voice calls. Grades: A = at least 90 percent pass, B = 75, C = 50, otherwise D.</string>
+    <string name="pdf_target_note">Pass = signal at a mark of -67 dBm or better, a coverage target. Call quality also depends on interference, capacity, latency and packet loss. Grades: A = at least 90 percent pass, B = 75, C = 50, otherwise D.</string>
     <string name="pdf_top_issues">Locations most in need of improvement</string>
     <string name="grade_a">A Excellent</string>
     <string name="grade_b">B Good</string>
@@ -682,9 +685,9 @@
     <string name="pdf_area_of">" (measured area about %1$d m²)"</string>
     <string name="pdf_zones_title">Weak zones and suggested spots</string>
     <string name="pdf_zone">"Weak zone %1$s: %2$s, weakest %3$d dBm. "</string>
-    <string name="pdf_node">Add a mesh node or access point near “Spot %1$s” on the plan; the estimated signal there is %2$s dBm, enough for the new node to stay well connected to the main router%3$s.</string>
+    <string name="pdf_node">The area near “Spot %1$s” is a candidate installation location; the estimated signal there is %2$s dBm%3$s. Verify the backhaul connection and actual performance after installation.</string>
     <string name="pdf_node_far">; about %1$s m from the nearest strong spot</string>
-    <string name="pdf_zones_note">How the spot is chosen: from the nearest strong spot towards the weak zone, as far as the estimated signal stays at -62 dBm or better, so the new node itself has good reception. The estimate knows nothing of walls, floors and furniture; after installing, use “Measure again after changes” to confirm.</string>
+    <string name="pdf_zones_note">The candidate is the farthest location towards the weak zone from the nearest strong spot where estimated signal remains at -62 dBm or better. The estimate does not account for walls, floors or furniture; after installing, use “Measure again after changes” to confirm.</string>
     <string name="pdf_compare_title">Wi-Fi before/after report</string>
     <string name="pdf_compare_meta">Client / project: %1$s\nFloor / area: %2$s\nBefore: %3$s  %4$s\nAfter: %5$s  %6$s\nSurveyed by: %7$s\nCompany: %8$s\nContact: %9$s</string>
     <string name="pdf_compare_devices">The two surveys used different phones or calibrations. Each is corrected by its own calibration; uncalibrated phones can differ by 5–10 dB.</string>
@@ -704,8 +707,8 @@
     <string name="cmp_verdict_better">Share meeting the target rose from %1$s to %2$s; rating after changes: %3$s.</string>
     <string name="cmp_verdict_worse">Share meeting the target fell from %1$s to %2$s. Things got worse: check where the new equipment is and how it is set up.</string>
     <string name="cmp_verdict_same">Little change (%1$s meets the target after changes).</string>
-    <string name="cmp_verdict_none">Too few points to compare.</string>
-    <string name="cmp_area_note">The estimated area only counts where both surveys measured, so extra points in the second survey do not inflate it. Target: estimated signal ≥ -67 dBm, enough for smooth video calls and internet phone calls.</string>
+    <string name="cmp_verdict_none">No shared measured area or reliable matched points are available, so improvement cannot be assessed.</string>
+    <string name="cmp_area_note">The estimated area compares only where both surveys measured. Target: estimated signal ≥ -67 dBm, a coverage goal that cannot by itself guarantee call quality.</string>
     <string name="cmp_before_map">Before</string>
     <string name="cmp_after_map">After</string>
     <string name="cmp_points_title">Same spots, before and after</string>
@@ -750,4 +753,13 @@
     <string name="restore_no_space">Not enough free storage to restore safely. Your current data is unchanged; free some space and try again.</string>
     <string name="restore_failed">The restore failed part-way and was undone; your current data is unchanged.</string>
     <string name="monitor_switched">%1$s  Network changed during the check; this check was not recorded</string>
+    <string name="observe_probe_coverage">Usable router probes: %1$d; internet probes: %2$d; connected samples: %3$d. Missing probes cannot establish that the connection is healthy.</string>
+    <string name="roam_line_unknown">%1$s  %2$s → %3$s  interruption observed; duration unknown (%4$d → %5$d dBm)</string>
+    <string name="v_incomplete">Some speed or connection measurements did not complete. The available results are shown, but they cannot establish that both connections are healthy.</string>
+    <string name="cmp_pairs_note">This conclusion uses only matched measurement locations. Extra points elsewhere are excluded; the rating describes these locations only.</string>
+    <string name="cmp_independent_note">The table describes each survey separately. Unmatched points, weak zones and hand-over counts may cover different places or durations and do not establish improvement.</string>
+    <string name="cmp_matched_pass">Matched points meeting target (%1$d locations)</string>
+    <string name="dl_existing_job">Another download is already saved or running. Finish or cancel it before starting this one.</string>
+    <string name="cmp_scale_changed">The floor-plan scales differ. Estimated areas use different interpolation distances, so only reliable matched measurements can support a comparison.</string>
+    <string name="dl_unverified_ranges">The server does not provide a strong file version identifier. Without an expected SHA-256, this download uses one connection and restarts after an interruption. Provide a trusted SHA-256 to enable verified resuming.</string>
 </resources>

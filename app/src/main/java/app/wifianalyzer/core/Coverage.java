@@ -243,8 +243,14 @@ public final class Coverage {
         boolean[] used = new boolean[before.size()];
         for (Mark a : after) {
             int hit = -1;
-            for (int i = 0; i < before.size(); i++)
-                if (!used[i] && before.get(i).name.equals(a.name)) { hit = i; break; }
+            // Reused/default labels are not a location identity. When both positions exist,
+            // even an identical name must agree with the measured location.
+            if (uniqueName(before, a.name) && uniqueName(after, a.name))
+                for (int i = 0; i < before.size(); i++) {
+                    Mark b = before.get(i);
+                    if (!used[i] && a.name.trim().equals(b.name.trim())
+                            && (!placed(a) || !placed(b) || distance(a, b, aspect) <= near)) { hit = i; break; }
+                }
             if (hit < 0 && a.x >= 0) {
                 double best = near;
                 for (int i = 0; i < before.size(); i++) {
@@ -259,5 +265,48 @@ public final class Coverage {
             out.add(new Pair(a.name, before.get(hit).value, a.value));
         }
         return out;
+    }
+
+    private static boolean placed(Mark m) { return m.x >= 0 && m.y >= 0; }
+    private static double distance(Mark a, Mark b, double aspect) {
+        return Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+    }
+    private static boolean uniqueName(List<Mark> marks, String name) {
+        if (name == null || name.trim().isEmpty()) return false;
+        int count = 0;
+        for (Mark m : marks) if (m.name != null && name.trim().equals(m.name.trim())) count++;
+        return count == 1;
+    }
+
+    /** An improvement claim must use a common area or the same matched points. */
+    public static final class Comparison {
+        public enum Basis { NONE, AREA, PAIRS }
+        public final Basis basis;
+        public final double before, after;
+        public final int count;
+
+        private Comparison(Basis basis, double before, double after, int count) {
+            this.basis = basis; this.before = before; this.after = after; this.count = count;
+        }
+    }
+
+    public static Comparison compare(Grid before, Grid after, List<Pair> pairs, double target) {
+        if (before != null && after != null && before.cols == after.cols && before.rows == after.rows
+                && Math.abs(before.aspect - after.aspect) < 1e-9
+                && Math.abs(before.widthM - after.widthM) < 1e-9) {
+            Stats b = stats(before, after, target), a = stats(after, before, target);
+            if (b.cells > 0 && a.cells == b.cells)
+                return new Comparison(Comparison.Basis.AREA, b.fraction(), a.fraction(), b.cells);
+        }
+        int count = 0, goodBefore = 0, goodAfter = 0;
+        for (Pair p : pairs) {
+            if (!Double.isFinite(p.before) || !Double.isFinite(p.after)) continue;
+            count++;
+            if (p.before >= target) goodBefore++;
+            if (p.after >= target) goodAfter++;
+        }
+        if (count > 0) return new Comparison(Comparison.Basis.PAIRS,
+                goodBefore / (double) count, goodAfter / (double) count, count);
+        return new Comparison(Comparison.Basis.NONE, -1, -1, 0);
     }
 }

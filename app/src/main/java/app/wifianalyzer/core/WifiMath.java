@@ -12,6 +12,8 @@ public final class WifiMath {
     public static final class Net {
         public String ssid = "", bssid = "", caps = "", standard = "";
         public int rssi, freq, center, width = 20;
+        /** When Android last observed this AP, in milliseconds since boot; -1 if unknown. */
+        public long seenAtMs = -1;
         /** Centre of the second 80 MHz block of a true 80+80 channel (the two blocks are apart), otherwise 0. */
         public int center2;
         public boolean hidden;

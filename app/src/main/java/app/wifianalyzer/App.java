@@ -17,7 +17,7 @@ public class App extends Application {
         Notify.channels(this);
         Downloader.agent = "WiFiAnalyzer/" + BuildConfig.VERSION_NAME;
         new Thread(() -> {
-            Db.get(this).getWritableDatabase();
+            Db.initialize(this);
             LegacyImport.run(this);
         }, "startup").start();
     }

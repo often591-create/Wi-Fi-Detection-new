@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="measure_tcp">TCP: %1$s, variation %2$s, failed connections %3$s</string>
+    <string name="measure_tcp_short">TCP: %1$s</string>
+    <string name="sec_owe_transition">Open/OWE transition mode</string>
+    <string name="issue_owe_transition">Compatibility mode also permits unencrypted connections. Use OWE-only mode if all your devices support it.</string>
+</resources>

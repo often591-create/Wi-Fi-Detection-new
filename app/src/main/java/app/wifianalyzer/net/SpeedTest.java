@@ -33,6 +33,7 @@ public final class SpeedTest {
 
     public static Result run(String server, Network over, Listener l, AtomicBoolean cancel) {
         Result r = new Result();
+        if (cancel.get()) return r;
         String host;
         try {
             host = new URL(server).getHost();
@@ -41,7 +42,8 @@ public final class SpeedTest {
             return r;
         }
         l.progress(PHASE_LATENCY, 0, 0);
-        r.idleMs = latency(over, host, 5);
+        r.idleMs = latency(5, cancel, () -> NetTools.tcp(over, host, 443, 3000, false));
+        if (cancel.get()) return r;
         if (r.idleMs < 0) {
             r.error = "unreachable";
             return r;
@@ -60,10 +62,12 @@ public final class SpeedTest {
     }
 
     /** Median TCP handshake time to the server, a close stand-in for round-trip time. */
-    static double latency(Network over, String host, int count) {
+    interface Handshake { long measure(); }
+
+    static double latency(int count, AtomicBoolean cancel, Handshake handshake) {
         List<Long> t = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            long ms = NetTools.tcp(over, host, 443, 3000, false);
+        for (int i = 0; i < count && !cancel.get(); i++) {
+            long ms = handshake.measure();
             if (ms >= 0) t.add(ms);
         }
         if (t.isEmpty()) return -1;

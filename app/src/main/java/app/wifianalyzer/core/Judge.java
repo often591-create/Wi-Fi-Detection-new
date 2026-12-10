@@ -24,6 +24,10 @@ public final class Judge {
         public boolean dnsOk = true;
         /** Number of samples behind the external figures, for the confidence line. */
         public int extSamples, gwSamples;
+        /** External timings/failures came from TCP connections rather than ICMP packets. */
+        public boolean extTcp;
+        /** Gateway timings/failures came from TCP replies rather than ICMP packets. */
+        public boolean gwTcpMethod;
         /** Test targets tried and how many of them did not answer at all. */
         public int extTargets, extSilent;
         /** The default network or the Wi-Fi changed while the test ran, so the figures mix different networks. */
@@ -65,7 +69,8 @@ public final class Judge {
             f.add(new Finding(Finding.Code.WEAK_SIGNAL, n.rssi <= -80 ? 85 : 62, true, n.rssi));
         if (gwBad) {
             boolean severe = n.gwLoss >= 20 || n.gwAvg >= 100;
-            f.add(new Finding(Finding.Code.ROUTER_UNSTABLE, severe ? 90 : 68, true, n.gwLoss, n.gwAvg, n.gwJitter));
+            f.add(new Finding(Finding.Code.ROUTER_UNSTABLE, severe ? 90 : 68, true,
+                    n.gwLoss, n.gwAvg, n.gwJitter, n.gwTcpMethod ? 1 : 0));
         } else if (pingBad) {
             f.add(new Finding(Finding.Code.ROUTER_SLOW_PING, 30, true, n.gwLoss, n.gwAvg, n.gwTcp));
         }
@@ -78,7 +83,7 @@ public final class Judge {
         } else if (n.extLoss >= 10 || n.extAvg >= 150 || n.extJitter >= 40) {
             boolean severe = n.extLoss >= 20 || n.extAvg >= 300;
             f.add(new Finding(Finding.Code.EXT_SLOW, (severe ? 82 : 64) - (gwBad ? 20 : 0), true,
-                    n.extLoss, n.extAvg, n.extJitter));
+                    n.extLoss, n.extAvg, n.extJitter, n.extTcp ? 1 : 0));
         }
         // Some targets answered, others did not: one route or one service is down, not the whole internet.
         if (n.internet && n.extTargets >= 2 && n.extSilent >= 1 && n.extSilent < n.extTargets)

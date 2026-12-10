@@ -111,6 +111,7 @@ public class MainActivity extends BaseActivity {
         pages[SURVEY] = new SurveyPage(this);
         pages[CELL] = new CellPage(this);
         pages[TOOLS] = new ToolsPage(this);
+        if (b != null) ((SurveyPage) pages[SURVEY]).restoreState(b.getBundle("survey.form"));
         off[SURVEY] = !Prefs.pro(this);
         for (int i = 0; i < tabs.length; i++) tabs[i].setVisibility(off[i] ? View.GONE : View.VISIBLE);
         chooseMode();
@@ -148,6 +149,33 @@ public class MainActivity extends BaseActivity {
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putInt("tab", current);
+        b.putBundle("survey.form", ((SurveyPage) pages[SURVEY]).saveState());
+    }
+
+    @Override protected void onDocumentResult(String operation, Bundle args, android.net.Uri uri) {
+        if ("survey.plan".equals(operation)) {
+            show(SURVEY);
+            ((SurveyPage) pages[SURVEY]).planPicked(uri);
+        } else super.onDocumentResult(operation, args, uri);
+    }
+
+    @Override protected void onPermissionsComplete(String operation, Bundle args) {
+        if (operation.startsWith("home.")) {
+            pages[HOME].view();
+            ((HomePage) pages[HOME]).permissionsComplete(operation);
+        } else if ("wifi.scan".equals(operation)) {
+            pages[WIFI].view();
+            ((WifiPage) pages[WIFI]).permissionsComplete();
+        } else if (operation.startsWith("cell.")) {
+            pages[CELL].view();
+            ((CellPage) pages[CELL]).permissionsComplete(operation, args);
+        } else if ("survey.record".equals(operation)) {
+            pages[SURVEY].view();
+            ((SurveyPage) pages[SURVEY]).permissionsComplete(args);
+        } else if ("tools.observe".equals(operation)) {
+            pages[TOOLS].view();
+            ((ToolsPage) pages[TOOLS]).permissionsComplete();
+        } else super.onPermissionsComplete(operation, args);
     }
 
     /** The visible tab {@code step} places away from the current one, or -1. */

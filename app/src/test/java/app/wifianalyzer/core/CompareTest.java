@@ -22,6 +22,31 @@ public class CompareTest {
         assertEquals(Compare.Verdict.BOTH_GOOD, Compare.judge(leg(500, 1, 10), leg(400, 4, 14), 500).get(0));
     }
 
+    @Test public void reachabilityWithoutThroughputIsIncomplete() {
+        for (double missing : new double[]{-1, 0, Double.NaN, Double.POSITIVE_INFINITY}) {
+            Compare.Leg wired = leg(500, 1, 10), wifi = leg(450, 3, 12);
+            wired.down = missing;
+            List<Compare.Verdict> v = Compare.judge(wired, wifi, 500);
+            assertTrue(v.contains(Compare.Verdict.INCOMPLETE));
+            assertFalse(v.contains(Compare.Verdict.BOTH_GOOD));
+        }
+    }
+
+    @Test public void missingUploadOrProbeCannotClaimBothGood() {
+        Compare.Leg wired = leg(500, 1, 10), wifi = leg(450, 3, 12);
+        wifi.up = -1;
+        assertTrue(Compare.judge(wired, wifi, 500).contains(Compare.Verdict.INCOMPLETE));
+        wifi.up = 100;
+        wired.extLoss = -1;
+        assertFalse(Compare.judge(wired, wifi, 500).contains(Compare.Verdict.BOTH_GOOD));
+    }
+
+    @Test public void fastWifiContradictsASharedLineBottleneck() {
+        List<Compare.Verdict> v = Compare.judge(leg(150, 1, 10), leg(450, 4, 12), 500);
+        assertTrue(v.contains(Compare.Verdict.WIRED_SLOWER));
+        assertFalse(v.contains(Compare.Verdict.LINE_SLOW));
+    }
+
     @Test public void wifiIsTheBottleneck() {
         List<Compare.Verdict> v = Compare.judge(leg(480, 1, 10), leg(60, 30, 40), 500);
         assertTrue(v.contains(Compare.Verdict.WIFI_SLOWER));

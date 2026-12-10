@@ -1,8 +1,20 @@
-# 交接文件：WiFi分析 4.2.4
+# 交接文件：WiFi分析 4.2.5
 
 > 給接手的人或 AI。先讀 `README.md`（功能、結構、建置），再讀這份（設計決定、驗證方式、待辦）。
 
 ## 1. 這一版做了什麼
+
+### 4.2.5 可靠性修復
+
+本次以 `8c83af4246f3cc9bca83a4d2ccfab38b4dec4995` 為基準，逐項修復可重現的資料、下載、診斷與畫面重建問題。完整範圍、測試對照與實機驗收項目見 [RELIABILITY_REVIEW.md](RELIABILITY_REVIEW.md)。
+
+- `Store` 集中保護錄製中的 session；寫入失敗不再計入即時統計。標記保存同一份取樣快照，SQLite 第 3 版為 Wi-Fi 樣本加入不可重用的持久 ID。
+- `Downloader` 的跨請求續傳只接受強 ETag 或已提供的 SHA-256，並核對本機檔案與區塊進度。取消涵蓋檢查、重新導向、等候標頭與傳輸；進度保存必須先確保該快照已寫入磁碟。
+- `Coverage.compare` 決定對照報告的證據來源（共同面積、配對測點、不可比較），不能回退到兩組不相干測點的整體比例。配對名稱必須唯一，已知位置也必須足夠接近。
+- 匯出先寫入私有暫存檔；`BaseActivity` 保存小型 operation/arguments，而非僅保存記憶體中的 callback。檔案選擇器取消或結果重複送達都不會再次寫入。
+- `Analyzer` 分別記錄路由器及外網的有效探測數。缺測不是健康證據；完整的 100% 丟包結果則仍是有效的失敗證據。
+- 新增文字需同步英、繁中；`gen_zh_cn.py` 現在處理所有 `strings*.xml`，包含按功能拆分的新字串檔。
+
 
 2.3 → 3.0 是重寫：從手動 `build.sh`（SDK 23 工具鏈）改成 Gradle 專案，targetSdk 36。
 套件名稱 `app.wifianalyzer` 與簽章金鑰不變，所以可直接覆蓋安裝 2.x；2.x 的檔案（`files/logs/*.csv`、`files/cell1|2/*.csv`、`files/alerts.txt`、上次分析報告）第一次啟動時由 `LegacyImport` 匯入資料庫，原檔移到 `files/legacy/`。
@@ -31,10 +43,10 @@
 - **行動網路**：Android 10+ 每次讀取都呼叫 `requestCellInfoUpdate`，畫面顯示資料時間；5G NSA 用 `TelephonyDisplayInfo`（Android 12+）。
 - **頻道建議**只列台灣開放的頻道（5 GHz 36–64、100–144、149–165；6 GHz 5925–6425 MHz）。
 - **路由器判斷**：ping 不佳時再用 TCP 連 80/443/53 交叉驗證，避免把「路由器把 ping 排最後」誤判成 Wi-Fi 問題。
-- **場勘的覆蓋計算**都在 `core/Coverage`（純 Java，有單元測試）：推估格網、達標比例、弱區（相連的未達標格子，小於量測範圍 3% 的忽略）、建議位置（從最近的 ≥ -55 dBm 處往弱區走，停在推估仍 ≥ -62 dBm 的最遠處）、前後對照的點配對（同名優先，否則 1.5 m 內最近）。前後對照的面積只算兩次都有量到的格子。
+- **場勘的覆蓋計算**都在 `core/Coverage`（純 Java，有單元測試）：推估格網、達標比例、弱區（相連的未達標格子，小於量測範圍 3% 的忽略）、建議位置（從最近的 ≥ -55 dBm 處往弱區走，停在推估仍 ≥ -62 dBm 的最遠處）、前後對照的點配對（唯一同名優先；已知座標也須接近，否則 1.5 m 內最近）。前後對照的面積只算兩次都有量到的格子。
 - **比例尺**存在 `sessions.plan_width`（圖寬公尺）；有比例尺時推估範圍上限 7 m，沒有時用圖高的 0.35。
 - **手機校正**存在 `sessions.calib`（量測當時的值），讀數原樣存、報告與平面圖顯示時才加上，改校正值不會動到舊記錄。`sessions.prev` 指向「改善前」那次量測；專案報告每層只取最新一次。
-- **資料庫版本 2**：`onUpgrade` 只新增欄位，不刪資料。
+- **資料庫版本 3**：`onUpgrade` 保留 v1/v2 的 session 欄位升級，並在交易內重建 Wi-Fi 樣本表加入 `id INTEGER PRIMARY KEY AUTOINCREMENT`，保存原 rowid 與所有資料。舊備份先在 staging 副本升級再取代現用資料庫。
 - **資料庫**用 rollback journal（關閉 WAL），備份是「交易中複製單一檔案」，還原會先驗證版本與資料表。
 
 ## 3. 怎麼驗證
@@ -68,7 +80,7 @@
 - **4.2.3 外部審查（18 條）核對結果**：成立並已修的有 #1 網路綁定／換網偵測、#2 漫遊斷線只計抓到的、#4 備份還原回滾與上限、#5 下載逾時、#6 舊資料匯入、#8 資料不足、#12 重複排程、#14 每日清理、#15 續傳驗證、#16 裝置清單網路識別、#10 速度測試取消；#3 MTU 的說法不成立（無回應本來就視為失敗），但補了「掉包先重試」；#9 只在外網不佳時才會多試目標，結果是取最佳目標，未逐目標保存。**未動或需要實機／決策的**：#7 判斷門檻是固定值，需累積實測資料才能校準；#11 行動網路取樣的時間戳是讀取時間（年齡只在行動網路頁顯示）；#13 螢幕關閉時的電量需實機量測，現有「省電模式／精準模式」兩段；#17 App 需要明文 HTTP 才能下載 http 連結，已有警告對話框；#18 倉庫公開與否是使用者的決定。
 - `Judge.Net.invalid`／`Analyzer.Sample.invalid`：測試期間 `NetInfo.route()`（預設網路＋Wi-Fi 網路＋路由器位址）變了，或預設網路不是這個 Wi-Fi，該次結果不採用。
 - **4.2.4**：測速進度只由 `ToolsPage.refreshLog()` 寫到畫面（工作執行緒只設定 `live`／`barValue`，避免兩處搶著改同一個文字框）；`NetInfo.via()` 判斷預設網路類型（測速不指定網路，量的是預設網路）；`WifiMath.setWidth()` 負責把 ScanResult 的頻寬代碼轉成寬度與中心（160 MHz 常以「主 80 MHz＋整個頻道中心，相距 40 MHz」回報；真正的 80+80 以 `center2` 記第二個區塊）；`Coverage.suggest()` 找不到能維持 `BACKHAUL` 的位置就不給建議。
-- Actions：預設 `contents: read`，只有 logs（推 ci-logs）與 release 兩個 job 是 `contents: write`；**尚未把第三方 Actions 釘到 commit SHA**（建置環境查不到那些 repo 的版本碼，需要在能連 GitHub 的環境用 `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha` 取得再換）。
+- Actions：預設 `contents: read`，只有 logs（推 ci-logs）與 release 兩個 job 是 `contents: write`；所有使用的 Actions 已釘選官方 tag 解析後的 commit SHA，註解保留對應 tag；更新時需重新驗證來源與測試。
 - `Roaming.Event.gapMs` 是兩個取樣之間的間隔（上限），`downMs` 才是抓到斷線的跨度（下限）；判斷與報告只用 `downMs`。
 
 - **關於頁的「檢查更新」**只在使用者按下時向 `api.github.com` 查最新 Release（`core/Update` 比對 tag 的 build 號與 versionCode）；repo 改名或搬家時要改 `Update.API`／`Update.PAGE`。
