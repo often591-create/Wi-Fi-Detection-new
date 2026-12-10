@@ -47,9 +47,7 @@ public class HistoryActivity extends BaseActivity {
         for (int i = 0; i < filters.length; i++) filters[i].setTextColor(getColor(i == filter ? R.color.accent : R.color.text));
         final String kind = KINDS[filter];
         new Thread(() -> {
-            List<Store.Session> all = Store.sessions(this, "cell".equals(kind) ? null : kind, 500);
-            final List<Store.Session> shown = new java.util.ArrayList<>();
-            for (Store.Session s : all) if (!"cell".equals(kind) || s.kind.startsWith("cell")) shown.add(s);
+            final List<Store.Session> shown = Store.sessions(this, kind, 500);
             runOnUiThread(() -> {
                 list.removeAllViews();
                 if (shown.isEmpty()) list.addView(Ui.note(this, getString(R.string.no_sessions)));
@@ -57,8 +55,12 @@ public class HistoryActivity extends BaseActivity {
                     View v = item(this, s);
                     v.setOnLongClickListener(x -> {
                         Ui.confirm(this, getString(R.string.delete_confirm), getString(R.string.delete), () -> new Thread(() -> {
-                            Store.deleteSession(this, s.id);
-                            runOnUiThread(this::load);
+                            Store.DeleteResult result = Store.deleteSession(this, s.id);
+                            runOnUiThread(() -> {
+                                if (result == Store.DeleteResult.ACTIVE)
+                                    Ui.message(this, getString(R.string.delete), getString(R.string.data_delete_recording));
+                                else load();
+                            });
                         }).start());
                         return true;
                     });

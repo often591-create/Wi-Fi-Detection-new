@@ -149,6 +149,10 @@ public class ObserveService extends Service {
         JSONObject o = Json.obj();
         Json.put(o, "seconds", seconds);
         Json.put(o, "samples", samples.size());
+        Json.put(o, "gatewayMeasured", s.gatewayMeasured);
+        Json.put(o, "internetMeasured", s.internetMeasured);
+        Json.put(o, "onlineSamples", s.online());
+        Json.put(o, "complete", s.complete());
         Json.put(o, "findings", Json.findings(Analyzer.findings(samples)));
         Json.put(o, "downAvg", Analyzer.mean(s.speed));
         Json.put(o, "downPeak", s.peak);

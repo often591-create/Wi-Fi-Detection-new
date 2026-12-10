@@ -58,14 +58,8 @@ public class SettingsActivity extends BaseActivity {
         rp.addView(Ui.pair(this, Ui.button(this, getString(R.string.report_company), v -> text("rCompany", R.string.report_company)),
                 Ui.button(this, getString(R.string.report_tech), v -> text("rTech", R.string.report_tech))));
         rp.addView(Ui.pair(this, Ui.button(this, getString(R.string.report_contact), v -> text("rContact", R.string.report_contact)),
-                Ui.button(this, getString(R.string.report_logo), v -> open("image/*", uri -> new Thread(() -> {
-                    String name = Plans.storeLogo(this, uri);
-                    runOnUiThread(() -> {
-                        if (name == null) Ui.message(this, getString(R.string.report_logo), getString(R.string.plan_bad));
-                        else Prefs.get(this).edit().putString("rLogo", name).apply();
-                        refresh();
-                    });
-                }).start()))));
+                Ui.button(this, getString(R.string.report_logo), v ->
+                        openDocument(new String[]{"image/*"}, "settings.logo", null))));
         rp.addView(Ui.button(this, getString(R.string.report_logo_clear), v -> {
             Prefs.get(this).edit().remove("rLogo").apply();
             refresh();
@@ -102,18 +96,9 @@ public class SettingsActivity extends BaseActivity {
 
         LinearLayout bk = Ui.card(page, getString(R.string.set_backup));
         bk.addView(Ui.note(this, getString(R.string.set_backup_note)));
-        Button export = Ui.button(this, getString(R.string.backup_export), v -> create("application/zip",
-                "wifianalyzer-backup-" + Fmt.fileStamp(System.currentTimeMillis()) + ".zip", uri -> new Thread(() -> {
-                    boolean ok;
-                    try {
-                        Backup.export(this, uri);
-                        ok = true;
-                    } catch (Exception e) {
-                        ok = false;
-                    }
-                    final boolean done = ok;
-                    runOnUiThread(() -> Ui.message(this, getString(R.string.set_backup), getString(done ? R.string.saved : R.string.save_failed)));
-                }).start()));
+        Button export = Ui.button(this, getString(R.string.backup_export), v -> DocumentExport.prepare(this, "application/zip",
+                "wifianalyzer-backup-" + Fmt.fileStamp(System.currentTimeMillis()) + ".zip", R.string.set_backup,
+                uri -> { Backup.export(this, uri); return true; }));
         Button restore = Ui.button(this, getString(R.string.backup_restore), v -> restore());
         bk.addView(Ui.pair(this, export, restore));
         content(getString(R.string.settings), true, Ui.scroll(page));
@@ -200,7 +185,31 @@ public class SettingsActivity extends BaseActivity {
             Ui.message(this, getString(R.string.backup_restore), getString(R.string.restore_stop_record));
             return;
         }
-        Ui.confirm(this, getString(R.string.restore_confirm), getString(R.string.backup_restore), () -> open("*/*", uri -> {
+        Ui.confirm(this, getString(R.string.restore_confirm), getString(R.string.backup_restore), () ->
+                openDocument(new String[]{"*/*"}, "settings.restore", null));
+    }
+
+    @Override protected void onDocumentResult(String operation, Bundle args, android.net.Uri uri) {
+        if ("settings.logo".equals(operation)) {
+            new Thread(() -> {
+                String name = Plans.storeLogo(this, uri);
+                if (name != null) Prefs.get(this).edit().putString("rLogo", name).apply();
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (name == null) Ui.message(this, getString(R.string.report_logo), getString(R.string.plan_bad));
+                    refresh();
+                });
+            }).start();
+        } else if ("settings.restore".equals(operation)) restoreFrom(uri);
+        else super.onDocumentResult(operation, args, uri);
+    }
+
+    private void restoreFrom(android.net.Uri uri) {
+            // Recording may have started in another screen while the picker was open.
+            if (RecordService.running) {
+                Ui.message(this, getString(R.string.backup_restore), getString(R.string.restore_stop_record));
+                return;
+            }
             final boolean monitor = MonitorService.running;
             if (monitor) stopService(new android.content.Intent(this, MonitorService.class));
             new Thread(() -> {
@@ -219,9 +228,9 @@ public class SettingsActivity extends BaseActivity {
                 final int shown = ok ? (why == R.string.restore_done_plans ? why : R.string.restore_done) : why;
                 runOnUiThread(() -> {
                     if (monitor) MonitorService.start(this);
-                    Ui.message(this, getString(R.string.backup_restore), getString(shown));
+                    if (!isDestroyed() && !isFinishing())
+                        Ui.message(this, getString(R.string.backup_restore), getString(shown));
                 });
             }).start();
-        }));
     }
 }

@@ -120,8 +120,12 @@ public class SessionActivity extends BaseActivity {
         actions.addView(Ui.button(this, getString(R.string.share_summary), v -> Share.text(this, summaryText, names())));
         actions.addView(Ui.button(this, getString(R.string.delete), v -> Ui.confirm(this, getString(R.string.delete_confirm),
                 getString(R.string.delete), () -> new Thread(() -> {
-                    Store.deleteSession(this, s.id);
-                    runOnUiThread(this::finish);
+                    Store.DeleteResult result = Store.deleteSession(this, s.id);
+                    runOnUiThread(() -> {
+                        if (result == Store.DeleteResult.ACTIVE)
+                            Ui.message(this, getString(R.string.delete), getString(R.string.data_delete_recording));
+                        else finish();
+                    });
                 }).start())));
     }
 
@@ -234,10 +238,8 @@ public class SessionActivity extends BaseActivity {
                         Double.isNaN(r.lon) ? "" : String.format(Locale.US, "%.6f", r.lon), r.mark == null ? "" : r.mark));
         }
         final String body = b.toString();
-        create("text/csv", s.kind + "-" + Fmt.fileStamp(s.started) + ".csv", uri -> {
-            boolean ok = Share.write(this, uri, body, true);
-            Ui.message(this, getString(R.string.export_csv), getString(ok ? R.string.saved : R.string.save_failed));
-        });
+        DocumentExport.text(this, "text/csv", s.kind + "-" + Fmt.fileStamp(s.started) + ".csv",
+                R.string.export_csv, body, true);
     }
 
     private Bitmap chartBitmap() {
@@ -257,28 +259,29 @@ public class SessionActivity extends BaseActivity {
     private void exportCompare() {
         final Store.Session b = pairBefore, a = pairAfter;
         String name = (a.site == null || a.site.trim().isEmpty() ? "survey" : a.site.trim()).replaceAll("[\\\\/:*?\"<>|]", "_");
-        create("application/pdf", name + "-before-after-" + Fmt.fileStamp(a.started) + ".pdf", uri -> new Thread(() -> {
-            boolean ok = PdfReport.writeCompare(this, b, Store.wifiRows(this, b.id), a, Store.wifiRows(this, a.id), uri);
-            runOnUiThread(() -> Ui.message(this, getString(R.string.compare_report), getString(ok ? R.string.saved : R.string.save_failed)));
-        }).start());
+        DocumentExport.prepare(this, "application/pdf", name + "-before-after-" + Fmt.fileStamp(a.started) + ".pdf",
+                R.string.compare_report, uri -> PdfReport.writeCompare(this, b, Store.wifiRows(this, b.id), a,
+                        Store.wifiRows(this, a.id), uri));
     }
 
     private void exportProject() {
         final List<Store.Session> list = new ArrayList<>(project);
-        create("application/pdf", "survey-" + s.site.trim().replaceAll("[\\\\/:*?\"<>|]", "_") + "-"
-                + Fmt.fileStamp(System.currentTimeMillis()) + ".pdf", uri -> new Thread(() -> {
+        DocumentExport.prepare(this, "application/pdf", "survey-" + s.site.trim().replaceAll("[\\\\/:*?\"<>|]", "_") + "-"
+                + Fmt.fileStamp(System.currentTimeMillis()) + ".pdf", R.string.pdf_report, uri -> {
             List<List<Store.WifiRow>> rows = new ArrayList<>();
             for (Store.Session x : list) rows.add(Store.wifiRows(this, x.id));
-            boolean ok = PdfReport.write(this, list, rows, null, uri);
-            runOnUiThread(() -> Ui.message(this, getString(R.string.pdf_report), getString(ok ? R.string.saved : R.string.save_failed)));
-        }).start());
+            return PdfReport.write(this, list, rows, null, uri);
+        });
     }
 
     private void exportPdf() {
         final Bitmap image = chartBitmap();
-        create("application/pdf", "survey-" + Fmt.fileStamp(s.started) + ".pdf", uri -> new Thread(() -> {
-            boolean ok = PdfReport.write(this, s, wifi, image, uri);
-            runOnUiThread(() -> Ui.message(this, getString(R.string.pdf_report), getString(ok ? R.string.saved : R.string.save_failed)));
-        }).start());
+        Store.Session session = s;
+        List<Store.WifiRow> rows = new ArrayList<>(wifi);
+        DocumentExport.prepare(this, "application/pdf", "survey-" + Fmt.fileStamp(session.started) + ".pdf",
+                R.string.pdf_report, uri -> {
+                    try { return PdfReport.write(this, session, rows, image, uri); }
+                    finally { if (image != null) image.recycle(); }
+                });
     }
 }

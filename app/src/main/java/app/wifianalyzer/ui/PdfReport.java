@@ -302,67 +302,80 @@ final class PdfReport {
         if (b.offset != a.offset || b.device != null && !b.device.equals(a.device))
             para(c.getString(R.string.pdf_compare_devices), 8.5f, false);
 
-        Bitmap plan = Plans.load(c, a.plan != null ? a.plan : b.plan);
+        boolean samePlan = java.util.Objects.equals(a.plan, b.plan);
+        Bitmap plan = Plans.load(c, a.plan);
+        Bitmap beforePlan = samePlan ? plan : Plans.load(c, b.plan);
         double widthM = a.scale > 0 ? a.scale : b.scale;
         List<String> nb = new ArrayList<>(), na = new ArrayList<>();
         List<Idw.Point> pb = Surveys.points(b, br, nb), pa = Surveys.points(a, ar, na);
-        Coverage.Grid gb = plan == null ? null : Surveys.grid(pb, plan, widthM), ga = plan == null ? null : Surveys.grid(pa, plan, widthM);
+        Coverage.Grid gb = beforePlan == null ? null : Surveys.grid(pb, beforePlan, b.scale);
+        Coverage.Grid ga = plan == null ? null : Surveys.grid(pa, plan, a.scale);
         List<Coverage.Zone> zb = Surveys.zones(gb), za = Surveys.zones(ga);
         double[] mb = markStats(b, br), ma = markStats(a, ar);
+        List<Coverage.Pair> pairs = samePlan ? Coverage.pairs(Surveys.marks(b, br), Surveys.marks(a, ar), Surveys.aspect(plan),
+                widthM > 0 ? 1.5 / (widthM / Surveys.aspect(plan)) : 0.06) : java.util.Collections.emptyList();
+        Coverage.Comparison comparison = Coverage.compare(samePlan ? gb : null, samePlan ? ga : null, pairs, TARGET);
 
         gap(10);
         para(c.getString(R.string.pdf_compare_key), 14, true);
         List<String[]> rows = new ArrayList<>();
         List<Integer> colors = new ArrayList<>();
         rows.add(new String[]{c.getString(R.string.cmp_points_pass), pct(mb[0]) + " (" + (int) mb[4] + "/" + (int) mb[3] + ")",
-                pct(ma[0]) + " (" + (int) ma[4] + "/" + (int) ma[3] + ")", mb[0] < 0 || ma[0] < 0 ? "-" : signed((ma[0] - mb[0]) * 100) + " %"});
-        colors.add(change(mb[0] < 0 || ma[0] < 0 ? 0 : ma[0] - mb[0]));
+                pct(ma[0]) + " (" + (int) ma[4] + "/" + (int) ma[3] + ")", "-"});
+        colors.add(change(0));
         double areaB = -1, areaA = -1;
-        if (gb != null && ga != null) {
+        if (comparison.basis == Coverage.Comparison.Basis.AREA) {
             areaB = Coverage.stats(gb, ga, TARGET).fraction();
             areaA = Coverage.stats(ga, gb, TARGET).fraction();
             rows.add(new String[]{c.getString(R.string.cmp_area_pass), pct(areaB), pct(areaA),
                     areaB < 0 || areaA < 0 ? "-" : signed((areaA - areaB) * 100) + " %"});
             colors.add(change(areaB < 0 || areaA < 0 ? 0 : areaA - areaB));
         }
+        if (comparison.basis == Coverage.Comparison.Basis.PAIRS) {
+            rows.add(new String[]{c.getString(R.string.cmp_matched_pass, comparison.count), pct(comparison.before),
+                    pct(comparison.after), signed((comparison.after - comparison.before) * 100) + " %"});
+            colors.add(change(comparison.after - comparison.before));
+        }
         rows.add(new String[]{c.getString(R.string.cmp_mean), dbm(mb[1]), dbm(ma[1]),
-                Double.isNaN(mb[1]) || Double.isNaN(ma[1]) ? "-" : signed(ma[1] - mb[1]) + " dB"});
-        colors.add(change(Double.isNaN(mb[1]) || Double.isNaN(ma[1]) ? 0 : ma[1] - mb[1]));
+                "-"});
+        colors.add(change(0));
         rows.add(new String[]{c.getString(R.string.cmp_worst), dbm(mb[2]), dbm(ma[2]),
-                Double.isNaN(mb[2]) || Double.isNaN(ma[2]) ? "-" : signed(ma[2] - mb[2]) + " dB"});
-        colors.add(change(Double.isNaN(mb[2]) || Double.isNaN(ma[2]) ? 0 : ma[2] - mb[2]));
+                "-"});
+        colors.add(change(0));
         if (gb != null && ga != null) {
             rows.add(new String[]{c.getString(R.string.cmp_zones), String.valueOf(zb.size()), String.valueOf(za.size()),
-                    signed(za.size() - zb.size())});
-            colors.add(change(zb.size() - za.size()));
+                    "-"});
+            colors.add(change(0));
         }
         int rb = slowRoams(b, br), ra = slowRoams(a, ar);
-        rows.add(new String[]{c.getString(R.string.cmp_slow_roams), String.valueOf(rb), String.valueOf(ra), signed(ra - rb)});
-        colors.add(change(rb - ra));
+        rows.add(new String[]{c.getString(R.string.cmp_slow_roams), String.valueOf(rb), String.valueOf(ra), "-"});
+        colors.add(change(0));
         table(c.getResources().getStringArray(R.array.pdf_compare_head), rows, new float[]{190, 105, 105, 115}, colors, 3);
+        para(c.getString(R.string.cmp_independent_note), 8.5f, false);
+        if (samePlan && gb != null && ga != null && Math.abs(gb.widthM - ga.widthM) >= 1e-9)
+            para(c.getString(R.string.cmp_scale_changed), 8.5f, false);
 
         // One sentence a client can read without the table.
         String verdict;
-        double from = areaB >= 0 ? areaB : mb[0], to = areaA >= 0 ? areaA : ma[0];
+        double from = comparison.before, to = comparison.after;
         if (from < 0 || to < 0) verdict = c.getString(R.string.cmp_verdict_none);
         else if (to - from >= 0.05) verdict = c.getString(R.string.cmp_verdict_better, pct(from), pct(to), grade((int) Math.round(to * 100)));
         else if (from - to >= 0.05) verdict = c.getString(R.string.cmp_verdict_worse, pct(from), pct(to));
         else verdict = c.getString(R.string.cmp_verdict_same, pct(to));
         gap(4);
         para(verdict, 12, true);
-        para(c.getString(areaB >= 0 ? R.string.cmp_area_note : R.string.pdf_target_note), 8.5f, false);
+        if (comparison.basis != Coverage.Comparison.Basis.NONE)
+            para(c.getString(comparison.basis == Coverage.Comparison.Basis.AREA ? R.string.cmp_area_note : R.string.cmp_pairs_note), 8.5f, false);
 
-        if (plan != null) {
+        if (plan != null || beforePlan != null) {
             newPage();
             para(c.getString(R.string.cmp_before_map), 13, true);
-            image(heatmap(plan, pb, nb, widthM, zb), 330);
+            if (beforePlan != null) image(heatmap(beforePlan, pb, nb, b.scale, zb), 330);
             para(c.getString(R.string.cmp_after_map), 13, true);
-            image(heatmap(plan, pa, na, widthM, za), 330);
+            if (plan != null) image(heatmap(plan, pa, na, a.scale, za), 330);
             para(c.getString(R.string.pdf_heatmap_note), 8.5f, false);
         }
 
-        List<Coverage.Pair> pairs = Coverage.pairs(Surveys.marks(b, br), Surveys.marks(a, ar), Surveys.aspect(plan),
-                widthM > 0 ? 1.5 / (widthM / Surveys.aspect(plan)) : 0.06);
         if (!pairs.isEmpty()) {
             para(c.getString(R.string.cmp_points_title), 13, true);
             List<String[]> t = new ArrayList<>();

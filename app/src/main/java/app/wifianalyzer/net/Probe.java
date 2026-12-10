@@ -28,6 +28,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntFunction;
+import java.util.function.Supplier;
 
 /** Takes measurements for the diagnosis and the monitor. All methods block: call from a background thread. */
 public final class Probe {
@@ -36,9 +38,8 @@ public final class Probe {
     private static final int[] speeds = new int[20];
     private static int speedCount, speedNext;
     private static String speedBssid = "";
-    private static int neighbours = -1;
-    private static long neighboursAt;
-    private static String neighboursBssid = "";
+    static final long SCAN_MAX_AGE_MS = 600_000;
+    private static final NeighbourCache scanCache = new NeighbourCache();
     /** Routers that answered ping at least once, so silence later means loss rather than a ping filter. */
     private static final Set<String> answered = Collections.synchronizedSet(new HashSet<>());
 
@@ -60,24 +61,39 @@ public final class Probe {
             speedNext = (speedNext + 1) % speeds.length;
             speedCount = Math.min(speeds.length, speedCount + 1);
         }
-        // Scan results need location access; in the background reuse a recent count for the same access point.
-        if (!bssid.isEmpty()) {
-            List<WifiMath.Net> nets = Scanner.results(c);
-            for (WifiMath.Net own : nets)
-                if (own.bssid.equalsIgnoreCase(bssid)) {
-                    neighbours = WifiMath.neighbours(nets, own, -75);
-                    neighboursAt = SystemClock.elapsedRealtime();
-                    neighboursBssid = bssid;
-                    break;
-                }
-        }
+        // Re-reading Android's scan cache does not make its observations newer.
+        long now = SystemClock.elapsedRealtime();
+        List<WifiMath.Net> nets = Scanner.results(c);
+        out.neighbours = scanCache.read(bssid, nets, now);
         if (k.freq > 0 && k.freq < 3000 && !k.ssid.isEmpty()) {
             out.on24 = true;
-            for (WifiMath.Net n : Scanner.results(c))
-                if (n.freq >= 4900 && k.ssid.equals(n.ssid)) out.otherBandRssi = Math.max(out.otherBandRssi, n.rssi);
+            for (WifiMath.Net n : nets)
+                if (Scanner.fresh(n.seenAtMs, now, SCAN_MAX_AGE_MS) && n.freq >= 4900 && k.ssid.equals(n.ssid))
+                    out.otherBandRssi = Math.max(out.otherBandRssi, n.rssi);
         }
-        if (bssid.equals(neighboursBssid) && SystemClock.elapsedRealtime() - neighboursAt < 600_000)
-            out.neighbours = neighbours;
+    }
+
+    /** Keeps the last usable scan for this AP, expiring from the observation time, not the read time. */
+    static final class NeighbourCache {
+        private String bssid = "";
+        private long seenAtMs = -1;
+        private int count = -1;
+
+        int read(String currentBssid, List<WifiMath.Net> scanned, long nowMs) {
+            if (currentBssid.isEmpty()) return -1;
+            List<WifiMath.Net> recent = Scanner.recent(scanned, nowMs, SCAN_MAX_AGE_MS);
+            for (WifiMath.Net own : recent) {
+                if (!currentBssid.equalsIgnoreCase(own.bssid)) continue;
+                if (!currentBssid.equalsIgnoreCase(bssid) || own.seenAtMs >= seenAtMs) {
+                    count = WifiMath.neighbours(recent, own, -75);
+                    seenAtMs = own.seenAtMs;
+                    bssid = currentBssid;
+                }
+                break;
+            }
+            return currentBssid.equalsIgnoreCase(bssid) && Scanner.fresh(seenAtMs, nowMs, SCAN_MAX_AGE_MS)
+                    ? count : -1;
+        }
     }
 
     /** Router and internet reachability, tested in parallel; optionally DNS. */
@@ -103,17 +119,28 @@ public final class Probe {
         // When the cable or mobile data carries the default traffic, test with sockets bound to this network.
         boolean bind = out.wired ? !wifi.equals(NetInfo.cm(c).getActiveNetwork()) : NetInfo.bypassed(c);
         out.bypassed = !out.wired && NetInfo.bypassed(c) && !NetInfo.defaultIsWired(c);
+        final Network measuredNetwork = wifi;
         ExecutorService pool = Executors.newSingleThreadExecutor();
-        Future<double[]> router = gw.isEmpty() ? null : pool.submit(() -> NetTools.probe(gw, count));
+        Future<GatewayResult> router = gw.isEmpty() ? null : pool.submit(() -> {
+            // The same private gateway address can belong to two connected networks. An unbound
+            // ping would measure the default interface, even though the external leg is bound.
+            if (bind && measuredNetwork == null) return null;
+            return gateway(bind, count, () -> NetTools.probe(gw, count),
+                    port -> NetTools.tcpMeasurements(measuredNetwork, gw, port, count));
+        });
         // ping follows the default network, so a bypassed Wi-Fi is tested with sockets bound to it instead.
         double[] ext = null;
+        int extSamples = 0;
         int replies = 0;
         List<String> targets = Prefs.targets(c);
         for (String t : targets) {
-            double[] r = bind ? NetTools.tcpSeries(wifi, t, 443, 8) : NetTools.probe(t, count);
+            NetTools.TcpResult tcp = bind ? NetTools.tcpMeasurements(wifi, t, 443, 8) : null;
+            double[] r = tcp == null ? NetTools.probe(t, count) : tcp.values;
             out.extTargets++;
             if (r == null || r[0] >= 100) { out.extSilent++; continue; }
-            ext = Judge.better(ext, r);
+            double[] best = Judge.better(ext, r);
+            if (best == r) extSamples = tcp == null ? count : tcp.attempted;
+            ext = best;
             // One slow or lossy target is not proof: confirm with a second one.
             if (!Judge.poor(ext) || ++replies >= 2) break;
         }
@@ -121,7 +148,8 @@ public final class Probe {
             out.extLoss = ext[0];
             out.extAvg = ext[1];
             out.extJitter = ext[2];
-            out.extSamples = count;
+            out.extSamples = extSamples;
+            out.extTcp = bind;
         } else if (bind) {
             out.internet = false;
         } else {
@@ -133,27 +161,72 @@ public final class Probe {
             }
             out.internet = best >= 0;
             out.extAvg = best;
+            out.extTcp = true;
+            if (best >= 0) out.extSamples = 1;
         }
         try {
-            double[] g = router == null ? null : router.get(20, TimeUnit.SECONDS);
+            GatewayResult g = router == null ? null : router.get(20, TimeUnit.SECONDS);
             if (g != null) {
-                out.gwLoss = g[0];
-                out.gwAvg = g[1];
-                out.gwJitter = g[2];
-                out.gwSamples = count;
-                if (g[0] < 100) answered.add(gw);
-                else out.gwSilent = !answered.contains(gw);
+                g.applyTo(out);
+                if (!g.tcp) {
+                    if (g.values[0] < 100) answered.add(gw);
+                    else out.gwSilent = !answered.contains(gw);
+                }
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception ignored) {
+        } finally {
+            if (router != null && !router.isDone()) router.cancel(true);
+            pool.shutdownNow();
         }
-        pool.shutdownNow();
         // Routers often answer ping last; check the leg with TCP before blaming Wi-Fi.
-        if (out.gwLoss >= 10 || out.gwAvg >= 30 || out.gwJitter >= 30) out.gwTcp = routerTcp(wifi, gw);
+        if (needsRouterTcpCheck(out)) out.gwTcp = routerTcp(wifi, gw);
         if (dns) dns(c, out, bind ? wifi : null);
         if (dns && !bind && out.internet) nat(out, gw);
         // The phone may have moved to another network while the test ran (Wi-Fi to mobile data, another Wi-Fi).
         out.invalid = !routeBefore.equals(NetInfo.route(c));
         return out;
+    }
+
+    /** A single method's gateway result and the sample count that produced it. */
+    static final class GatewayResult {
+        final double[] values;
+        final int samples;
+        final boolean tcp;
+
+        GatewayResult(double[] values, int samples, boolean tcp) {
+            this.values = values;
+            this.samples = samples;
+            this.tcp = tcp;
+        }
+
+        void applyTo(Judge.Net out) {
+            out.gwLoss = values[0];
+            out.gwAvg = values[1];
+            out.gwJitter = values[2];
+            out.gwSamples = samples;
+            out.gwTcpMethod = tcp;
+        }
+    }
+
+    /** No response on common TCP ports means unknown; never replace it with another network's ping. */
+    static GatewayResult gateway(boolean bound, int count, Supplier<double[]> ping,
+                                 IntFunction<NetTools.TcpResult> tcp) {
+        if (!bound) {
+            double[] r = ping.get();
+            return r == null ? null : new GatewayResult(r, count, false);
+        }
+        for (int port : new int[]{80, 443, 53}) {
+            if (Thread.currentThread().isInterrupted()) return null;
+            NetTools.TcpResult r = tcp.apply(port);
+            if (r.values[1] >= 0) return new GatewayResult(r.values, r.attempted, true);
+        }
+        return null;
+    }
+
+    static boolean needsRouterTcpCheck(Judge.Net n) {
+        return !n.gwTcpMethod && (n.gwLoss >= 10 || n.gwAvg >= 30 || n.gwJitter >= 30);
     }
 
     /** One leg of the wired / Wi-Fi comparison: router, internet, then a speed test, all over network {@code n}. */

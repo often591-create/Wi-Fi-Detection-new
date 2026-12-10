@@ -3,6 +3,7 @@ package app.wifianalyzer.ui;
 import android.Manifest;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
@@ -109,7 +110,12 @@ final class SurveyPage extends Page {
     }
 
     private void pickPlan() {
-        a.open(new String[]{"image/*", "application/pdf"}, uri -> new Thread(() -> {
+        a.openDocument(new String[]{"image/*", "application/pdf"}, "survey.plan", null);
+    }
+
+    void planPicked(android.net.Uri uri) {
+        view();
+        new Thread(() -> {
             if (!Plans.isPdf(a, uri)) {
                 String name = Plans.store(a, uri);
                 a.runOnUiThread(() -> planChosen(name));
@@ -124,7 +130,29 @@ final class SurveyPage extends Page {
                     storePdf(uri, Math.max(1, Math.min(pages, n)) - 1);
                 });
             });
-        }).start());
+        }).start();
+    }
+
+    android.os.Bundle saveState() {
+        if (site == null) return null;
+        android.os.Bundle saved = new android.os.Bundle();
+        saved.putString("site", site.getText().toString());
+        saved.putString("floor", floor.getText().toString());
+        saved.putString("plan", plan);
+        saved.putDouble("scale", scale);
+        saved.putLong("before", before);
+        return saved;
+    }
+
+    void restoreState(android.os.Bundle saved) {
+        if (saved == null) return;
+        view();
+        site.setText(saved.getString("site", ""));
+        floor.setText(saved.getString("floor", ""));
+        plan = saved.getString("plan");
+        scale = saved.getDouble("scale");
+        before = saved.getLong("before");
+        planText.setText(plan == null ? R.string.plan_none : R.string.plan_set);
     }
 
     private void storePdf(android.net.Uri uri, int page) {
@@ -135,6 +163,7 @@ final class SurveyPage extends Page {
     }
 
     private void planChosen(String name) {
+        if (a.isFinishing() || a.isDestroyed()) return;
         if (name == null) { Ui.message(a, a.getString(R.string.plan_pick), a.getString(R.string.plan_bad)); return; }
         plan = name;
         scale = 0;
@@ -163,15 +192,29 @@ final class SurveyPage extends Page {
         List<String> need = new ArrayList<>();
         need.add(Manifest.permission.ACCESS_FINE_LOCATION);
         if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
-        a.ask(need.toArray(new String[0]), a.getString(R.string.why_record), () -> {
-            String name = site.getText().toString().trim(), area = floor.getText().toString().trim();
-            app.wifianalyzer.data.Prefs.get(a).edit().putString("lastSite", name).apply();
-            String title = area.isEmpty() ? name : name.isEmpty() ? area : name + " " + area;
-            RecordService.start(a, Store.WIFI, title.isEmpty() ? null : title, name.isEmpty() ? null : name, plan, -1, scale, before);
-            floor.setText("");
-            before = 0;
-            a.getWindow().getDecorView().postDelayed(this::tick, 500);
-        });
+        String name = site.getText().toString().trim(), area = floor.getText().toString().trim();
+        Bundle args = new Bundle();
+        args.putString("site", name);
+        args.putString("title", area.isEmpty() ? name : name.isEmpty() ? area : name + " " + area);
+        args.putString("plan", plan);
+        args.putDouble("scale", scale);
+        args.putLong("before", before);
+        a.ask(need.toArray(new String[0]), R.string.why_record, "survey.record", args);
+    }
+
+    void permissionsComplete(Bundle args) {
+        if (!a.has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            Ui.message(a, a.getString(R.string.permission_title), a.getString(R.string.why_record));
+            return;
+        }
+        if (RecordService.running) return;
+        String name = args.getString("site", ""), title = args.getString("title", "");
+        app.wifianalyzer.data.Prefs.get(a).edit().putString("lastSite", name).apply();
+        RecordService.start(a, Store.WIFI, title.isEmpty() ? null : title, name.isEmpty() ? null : name,
+                args.getString("plan"), -1, args.getDouble("scale"), args.getLong("before"));
+        floor.setText("");
+        before = 0;
+        a.getWindow().getDecorView().postDelayed(this::tick, 500);
     }
 
     private void mark() {
@@ -181,8 +224,14 @@ final class SurveyPage extends Page {
                     .putExtra(FloorPlanActivity.LIVE, true));
             return;
         }
-        Ui.input(a, a.getString(R.string.mark_title, RecordService.recentAverage(5)), a.getString(R.string.mark_hint), null, false,
-                label -> RecordService.mark(a, label.isEmpty() ? a.getString(R.string.mark_default) : label, -1, -1));
+        RecordService.MarkSnapshot snapshot = RecordService.captureMark(a, RecordService.session);
+        if (snapshot == null) return;
+        Ui.input(a, a.getString(R.string.mark_title, snapshot.wifi.rssi), a.getString(R.string.mark_hint), null, false,
+                label -> RecordService.saveMark(a, snapshot,
+                        label.isEmpty() ? a.getString(R.string.mark_default) : label, -1, -1, (row, ok) -> {
+                            if (!ok && !a.isDestroyed())
+                                Ui.message(a, a.getString(R.string.mark_point), a.getString(R.string.save_failed));
+                        }));
     }
 
     private void loadRecent() {

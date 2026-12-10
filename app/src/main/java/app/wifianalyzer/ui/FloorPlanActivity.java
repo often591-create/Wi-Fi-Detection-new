@@ -153,20 +153,23 @@ public class FloorPlanActivity extends BaseActivity {
     }
 
     private void tap(double x, double y) {
+        if (s == null) return;
         if (measuring) { measure(x, y); return; }
         if (live && RecordService.running && RecordService.session == session) {
-            final int value = RecordService.recentAverage(5);
+            final RecordService.MarkSnapshot point = RecordService.captureMark(this, session);
+            if (point == null || point.wifi == null) return;
+            final int value = point.wifi.rssi;
             Ui.input(this, getString(R.string.mark_title, value), getString(R.string.mark_hint), null, false, label -> {
                 String name = label.isEmpty() ? getString(R.string.mark_point_n, points.size() + 1) : label;
-                RecordService.mark(this, name, x, y);
-                Store.WifiRow r = new Store.WifiRow();
-                r.mark = name;
-                r.rssi = value;
-                r.x = x;
-                r.y = y;
-                r.t = System.currentTimeMillis();
-                points.add(r);
-                redraw();
+                RecordService.saveMark(this, point, name, x, y, (row, ok) -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (!ok) {
+                        Ui.message(this, getString(R.string.mark_point), getString(R.string.data_mark_not_saved));
+                        return;
+                    }
+                    points.add(row);
+                    redraw();
+                });
             });
             return;
         }
@@ -180,8 +183,17 @@ public class FloorPlanActivity extends BaseActivity {
         if (best == null) return;
         final Store.WifiRow hit = best;
         Ui.confirm(this, hit.mark + app.wifianalyzer.data.Lang.fw(this, "　") + s.adjust(hit.rssi) + " dBm\n" + hit.bssid, getString(R.string.delete_point), () -> new Thread(() -> {
-            Store.deleteMark(this, session, hit.t);
-            runOnUiThread(() -> { points.remove(hit); redraw(); });
+            int removed;
+            try { removed = Store.deleteMarkById(this, session, hit.id); } catch (RuntimeException e) { removed = 0; }
+            final boolean deleted = removed > 0;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (deleted) { points.remove(hit); redraw(); }
+                else {
+                    load();
+                    Ui.message(this, getString(R.string.delete_point), getString(R.string.data_mark_delete_failed));
+                }
+            });
         }).start());
     }
 

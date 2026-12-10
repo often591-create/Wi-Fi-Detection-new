@@ -114,11 +114,23 @@ public final class Scanner {
             n.caps = s.capabilities == null ? "" : s.capabilities;
             n.rssi = s.level;
             n.freq = s.frequency;
+            n.seenAtMs = s.timestamp > 0 ? s.timestamp / 1000 : -1;
             WifiMath.setWidth(n, s.channelWidth, s.centerFreq0, s.centerFreq1);
             if (Build.VERSION.SDK_INT >= 30) n.standard = String.valueOf(NetInfo.generation(s.getWifiStandard()));
             out.add(n);
         }
         Collections.sort(out, (a, b) -> b.rssi - a.rssi);
+        return out;
+    }
+
+    /** A cached result keeps its original observation time when it is read again. */
+    static boolean fresh(long seenAtMs, long nowMs, long maxAgeMs) {
+        return seenAtMs >= 0 && seenAtMs <= nowMs && nowMs - seenAtMs < maxAgeMs;
+    }
+
+    static List<WifiMath.Net> recent(List<WifiMath.Net> nets, long nowMs, long maxAgeMs) {
+        List<WifiMath.Net> out = new ArrayList<>();
+        for (WifiMath.Net n : nets) if (fresh(n.seenAtMs, nowMs, maxAgeMs)) out.add(n);
         return out;
     }
 }

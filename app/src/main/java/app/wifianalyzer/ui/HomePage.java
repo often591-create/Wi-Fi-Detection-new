@@ -159,15 +159,27 @@ final class HomePage extends Page {
         List<String> need = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
         need.add(Manifest.permission.ACCESS_FINE_LOCATION);
-        a.ask(need.toArray(new String[0]), a.getString(R.string.why_monitor), () -> {
-            MonitorService.start(a);
-            a.getWindow().getDecorView().postDelayed(() -> refresh(true), 500);
-        });
+        a.ask(need.toArray(new String[0]), R.string.why_monitor, "home.monitor", null);
     }
 
     private void diagnose() {
         if (busy) return;
-        a.ask(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, a.getString(R.string.why_location), this::runDiagnosis);
+        a.ask(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, R.string.why_location, "home.diagnose", null);
+    }
+
+    void permissionsComplete(String operation) {
+        if ("home.monitor".equals(operation)) {
+            if (!a.has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                Ui.message(a, a.getString(R.string.permission_title), a.getString(R.string.why_monitor));
+                return;
+            }
+            if (!MonitorService.running) MonitorService.start(a);
+            a.getWindow().getDecorView().postDelayed(() -> refresh(true), 500);
+        } else if ("home.diagnose".equals(operation) && !busy) {
+            // Diagnosis also works with limited Wi-Fi details (for example on Ethernet). Probe
+            // checks permission before reading restricted data, as it did before this dispatch.
+            runDiagnosis();
+        }
     }
 
     private void runDiagnosis() {
@@ -233,11 +245,11 @@ final class HomePage extends Page {
             all.append('\n').append(Texts.title(a, x)).append('\n').append(body).append('\n');
         }
         String net = !n.wifi ? a.getString(R.string.not_connected) : n.wired ? a.getString(R.string.diag_net_wired,
-                measure(n.gwLoss, n.gwAvg, n.gwJitter, n.gwSamples),
-                n.internet ? measure(n.extLoss, n.extAvg, n.extJitter, n.extSamples) : a.getString(R.string.unreachable),
+                measure(n.gwLoss, n.gwAvg, n.gwJitter, n.gwSamples, n.gwTcpMethod),
+                n.internet ? measure(n.extLoss, n.extAvg, n.extJitter, n.extSamples, n.extTcp) : a.getString(R.string.unreachable),
                 n.dnsOk ? n.dns + " ms" : a.getString(R.string.failed)) : a.getString(R.string.diag_net,
-                n.rssi, n.link, measure(n.gwLoss, n.gwAvg, n.gwJitter, n.gwSamples),
-                n.internet ? measure(n.extLoss, n.extAvg, n.extJitter, n.extSamples) : a.getString(R.string.unreachable),
+                n.rssi, n.link, measure(n.gwLoss, n.gwAvg, n.gwJitter, n.gwSamples, n.gwTcpMethod),
+                n.internet ? measure(n.extLoss, n.extAvg, n.extJitter, n.extSamples, n.extTcp) : a.getString(R.string.unreachable),
                 n.dnsOk ? n.dns + " ms" : a.getString(R.string.failed),
                 n.neighbours < 0 ? a.getString(R.string.no_scan_data) : String.valueOf(n.neighbours));
         if (n.cgnat) net += "\n" + a.getString(R.string.diag_cgnat);
@@ -270,10 +282,11 @@ final class HomePage extends Page {
         done();
     }
 
-    private String measure(double loss, double avg, double jitter, int samples) {
+    private String measure(double loss, double avg, double jitter, int samples, boolean tcp) {
         if (avg < 0) return a.getString(loss >= 0 ? R.string.no_answer : R.string.not_measured);
-        String s = a.getString(R.string.measure, Fmt.ms(avg), Fmt.ms(jitter), Fmt.pct(Math.max(0, loss)));
-        if (loss < 0) s = Fmt.ms(avg) + " (TCP)";
+        String s = a.getString(tcp ? R.string.measure_tcp : R.string.measure,
+                Fmt.ms(avg), Fmt.ms(jitter), Fmt.pct(Math.max(0, loss)));
+        if (loss < 0) s = a.getString(R.string.measure_tcp_short, Fmt.ms(avg));
         if (samples > 0) s += a.getString(R.string.samples_suffix, samples);
         return s;
     }

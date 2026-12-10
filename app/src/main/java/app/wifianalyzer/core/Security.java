@@ -10,7 +10,7 @@ import java.util.Map;
 public final class Security {
     private Security() { }
 
-    public enum Kind { OPEN, OWE, WEP, WPA, WPA2, WPA2_WPA3, WPA3, ENTERPRISE, UNKNOWN }
+    public enum Kind { OPEN, OWE, OWE_TRANSITION, WEP, WPA, WPA2, WPA2_WPA3, WPA3, ENTERPRISE, UNKNOWN }
 
     public enum Issue {
         /** Anyone nearby can read the traffic. */
@@ -23,6 +23,8 @@ public final class Security {
         WPS,
         /** WPA2-PSK only: fine, but WPA3 resists offline password guessing. */
         NO_WPA3,
+        /** OWE compatibility mode also permits unencrypted connections. */
+        OWE_TRANSITION,
         /** Same name with different security nearby: possibly a fake hotspot. */
         TWIN
     }
@@ -40,13 +42,15 @@ public final class Security {
         if (caps == null) return Kind.UNKNOWN;
         String c = caps.toUpperCase(Locale.US);
         if (c.contains("EAP")) return Kind.ENTERPRISE;
+        // OWE is carried in an RSN element too; handle its AKM before the generic RSN fallback.
+        if (c.contains("OWE_TRANSITION")) return Kind.OWE_TRANSITION;
+        if (c.contains("OWE")) return Kind.OWE;
         boolean sae = c.contains("SAE"), psk = c.contains("PSK");
         if (sae && psk) return Kind.WPA2_WPA3;
         if (sae) return Kind.WPA3;
         if (c.contains("RSN") || c.contains("WPA2")) return Kind.WPA2;
         if (c.contains("WPA")) return Kind.WPA;
         if (c.contains("WEP")) return Kind.WEP;
-        if (c.contains("OWE")) return Kind.OWE;
         return Kind.OPEN;
     }
 
@@ -59,7 +63,8 @@ public final class Security {
         // TKIP-only: no CCMP anywhere in the string.
         if (k == Kind.WPA || (c.contains("TKIP") && !c.contains("CCMP") && !c.contains("GCMP"))) out.add(Issue.LEGACY);
         if (c.contains("[WPS")) out.add(Issue.WPS);
-        if (k == Kind.WPA2) out.add(Issue.NO_WPA3);
+        if (k == Kind.WPA2 && c.contains("PSK")) out.add(Issue.NO_WPA3);
+        if (k == Kind.OWE_TRANSITION) out.add(Issue.OWE_TRANSITION);
         return out;
     }
 
@@ -77,7 +82,7 @@ public final class Security {
         return twin;
     }
 
-    private static boolean protectedKind(Kind k) { return k != Kind.OPEN && k != Kind.OWE; }
+    private static boolean protectedKind(Kind k) { return k != Kind.OPEN && k != Kind.OWE && k != Kind.OWE_TRANSITION; }
 
     public static int worst(List<Issue> issues) {
         int w = 0;

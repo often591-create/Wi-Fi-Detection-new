@@ -30,7 +30,7 @@ public final class Analyzer {
                 gwLoss = new ArrayList<>(), extLoss = new ArrayList<>(),
                 speed = new ArrayList<>(), link = new ArrayList<>(),
                 near = new ArrayList<>(), rssi = new ArrayList<>();
-        public int total, offline, weak, hot, saving, unreliable;
+        public int total, offline, weak, hot, saving, unreliable, gatewayMeasured, internetMeasured;
         public double peak;
         public boolean routerAnswers;
         public final List<Roaming.Event> roams;
@@ -51,11 +51,15 @@ public final class Analyzer {
                 }
                 if (s.link > 0) link.add((double) s.link);
                 if (s.neighbours >= 0) near.add((double) s.neighbours);
-                if (s.gwLoss >= 0) {
+                if (Double.isFinite(s.gwLoss) && s.gwLoss >= 0 && s.gwLoss <= 100) {
+                    gatewayMeasured++;
                     gwLoss.add(s.gwLoss);
                     if (s.gwLoss < 100) routerAnswers = true;
                 }
-                if (s.extLoss >= 0) extLoss.add(s.extLoss);
+                if (Double.isFinite(s.extLoss) && s.extLoss >= 0 && s.extLoss <= 100) {
+                    internetMeasured++;
+                    extLoss.add(s.extLoss);
+                }
                 if (s.gwMs >= 0) (busy ? gwBusy : gwIdle).add(s.gwMs);
                 if (s.extMs >= 0) (busy ? extBusy : extIdle).add(s.extMs);
             }
@@ -66,6 +70,11 @@ public final class Analyzer {
 
         /** Samples that were connected and measured reliably. */
         public int online() { return total - offline - unreliable; }
+
+        /** Missing probes are unknown, while a completed probe with 100% loss is evidence. */
+        public boolean complete() {
+            return online() >= MIN_SAMPLES && gatewayMeasured == online() && internetMeasured == online();
+        }
     }
 
     public static double median(List<Double> v) {
@@ -95,6 +104,8 @@ public final class Analyzer {
         // Samples taken while Android switched networks are left out; say how many so the verdict is not over-read.
         if (s.unreliable > 0 && s.unreliable * 4 >= s.total) f.add(new Finding(Finding.Code.NO_DATA, 35, true, 2, s.unreliable, s.total));
         if (online == 0) return f;
+        if (!s.complete()) f.add(new Finding(Finding.Code.NO_DATA, 35, true, 3,
+                s.gatewayMeasured, s.internetMeasured, online));
         double gwLoss = s.routerAnswers ? mean(s.gwLoss) : -1;
         double gwBusy = s.routerAnswers ? median(s.gwBusy) : -1;
         double gwIdle = s.routerAnswers ? median(s.gwIdle) : -1;
@@ -112,7 +123,7 @@ public final class Analyzer {
         double link = median(s.link);
         if (link > 0 && link < 50) f.add(new Finding(Finding.Code.LOW_LINK, 62, true, link));
         double speed = mean(s.speed);
-        if (s.speed.size() >= 5 && !weak && !routerBad && extLoss < 5 && extBusy >= 0 && extIdle >= 0
+        if (s.speed.size() >= 5 && !weak && !routerBad && extLoss >= 0 && extLoss < 5 && extBusy >= 0 && extIdle >= 0
                 && extBusy - extIdle < 50 && link > 0 && speed * 8 / 1e6 < link * 0.15)
             f.add(new Finding(Finding.Code.SOURCE_LIMIT, 60, true, speed));
         double near = median(s.near);

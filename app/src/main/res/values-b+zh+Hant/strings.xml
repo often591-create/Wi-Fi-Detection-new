@@ -609,10 +609,10 @@
     <string name="v_wifi_laggy">Wi-Fi 到路由器的延遲或掉包明顯比網路線差：訊號、干擾或路由器 Wi-Fi 負載太高。</string>
     <string name="v_wired_slower">網路線反而比 Wi-Fi 慢：多半是轉接頭（USB 2.0 只有約 100～300 Mbps）、網路線或路由器網孔速率不足。</string>
     <string name="v_wired_100m">網路線卡在約 100 Mbps：網路線（可能只有 4 芯或太舊）、轉接頭或路由器網孔只跑百兆。換 Cat5e 以上的線和 1000M 轉接頭。</string>
-    <string name="v_line_slow">網路線也只有簽約速率的一半以下：問題在寬頻線路或數據機，不是 Wi-Fi。可在數據機直接測，仍慢請聯絡電信業者。</string>
-    <string name="v_line_laggy">連網路線到外網都延遲高或掉包：問題在寬頻線路或電信業者，Wi-Fi 改善不了。</string>
+    <string name="v_line_slow">網路線與 Wi-Fi 都測到簽約速率的一半以下，可能有共同瓶頸，例如測試伺服器、路由器或寬頻線路。請換伺服器重測，再到數據機測試，確認原因後再處理。</string>
+    <string name="v_line_laggy">有線連線的外網測試也有高延遲或掉包。請檢查測試目標、網路轉接器、路由器與寬頻線路；單憑這次結果還不能確定是哪個設備故障。</string>
     <string name="v_bloat">滿載時延遲大增（緩衝膨脹）：有人下載或上傳時打遊戲、視訊會卡。可在路由器開啟 QoS／SQM。</string>
-    <string name="v_both_good">網路線和 Wi-Fi 都正常，表現接近。</string>
+    <string name="v_both_good">已完成的測量未發現明顯問題，兩種連線在本次測試的表現接近。</string>
     <string name="floor_hint">樓層或區域，例如：3F、會議室</string>
     <string name="edit_site">專案名稱</string>
     <string name="project_report">整個專案報告（%1$d 個樓層／區域）</string>
@@ -704,7 +704,7 @@
     <string name="cmp_verdict_better">達標比例由 %1$s 提升到 %2$s，改善後評級：%3$s。</string>
     <string name="cmp_verdict_worse">達標比例由 %1$s 降到 %2$s，改善後反而變差，請檢查新設備的位置與設定。</string>
     <string name="cmp_verdict_same">前後差異不大（改善後達標 %1$s）。</string>
-    <string name="cmp_verdict_none">量測點不足，無法比較達標比例。</string>
+    <string name="cmp_verdict_none">沒有共同量測範圍或可靠的配對量測點，無法判定是否改善。</string>
     <string name="cmp_area_note">推估達標面積只計算兩次都有量到的範圍，不會因為改善後多量了幾個點而灌水。達標＝推估訊號 ≥ -67 dBm，可順暢視訊會議與網路電話。</string>
     <string name="cmp_before_map">改善前</string>
     <string name="cmp_after_map">改善後</string>
@@ -750,4 +750,13 @@
     <string name="restore_no_space">儲存空間不足，無法安全還原。現有資料沒有變動，請先清出空間再試。</string>
     <string name="restore_failed">還原過程失敗，已復原；現有資料沒有變動。</string>
     <string name="monitor_switched">%1$s　檢查期間網路切換了，這次不記錄</string>
+    <string name="observe_probe_coverage">有效路由器測試 %1$d 筆、外網測試 %2$d 筆、已連線取樣 %3$d 筆。缺少的測試不能用來判定連線正常。</string>
+    <string name="roam_line_unknown">%1$s　%2$s → %3$s　有觀察到斷線，持續時間未知（%4$d → %5$d dBm）</string>
+    <string name="v_incomplete">部分測速或連線測試未完成。以下保留已量到的結果，但資料不足以判定兩種連線都正常。</string>
+    <string name="cmp_pairs_note">這項結論只比較已配對的量測位置，其他位置新增的點不計入；評級僅代表這些位置。</string>
+    <string name="cmp_independent_note">表格分別描述兩次場勘。未配對的點、弱區與切換次數可能來自不同範圍或時長，不能單獨證明改善。</string>
+    <string name="cmp_matched_pass">配對測點達標率（%1$d 個位置）</string>
+    <string name="dl_existing_job">已有另一筆下載正在進行或等待繼續，請先完成或取消，再開始這筆下載。</string>
+    <string name="cmp_scale_changed">兩次圖面比例尺不同，推估面積使用的插值距離不一致，因此只以可靠的配對測量值進行比較。</string>
+    <string name="dl_unverified_ranges">伺服器沒有提供可靠的檔案版本識別。未填預期 SHA-256 時會使用單一連線，中斷後從頭下載；提供可信的 SHA-256 才能驗證續傳內容。</string>
 </resources>

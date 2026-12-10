@@ -7,7 +7,9 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.widget.Toast;
 import app.wifianalyzer.R;
 import app.wifianalyzer.core.Fmt;
 import app.wifianalyzer.core.Roaming;
@@ -35,6 +37,8 @@ public class RecordService extends Service {
     public static final long LIMIT = 12 * 3_600_000L;
 
     public static volatile boolean running;
+    public static volatile boolean saveFailed;
+    private static volatile RecordService active;
     public static volatile long session = -1, started;
     public static volatile String kind = "";
     public static volatile int slot = -1;
@@ -47,10 +51,16 @@ public class RecordService extends Service {
 
     private HandlerThread thread;
     private Handler worker;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wake;
     private final Roaming roaming = new Roaming();
     private volatile boolean stopped;
+    private volatile boolean failed;
+    private long recordingId = -1, recordingStarted;
+    private String recordingKind;
+    private int recordingSlot;
     private int tick;
+    private static final int ID_SAVE_ERROR = 70;
 
     public static void start(Context c, String kind, String title, String site, String plan, int slot) {
         start(c, kind, title, site, plan, slot, 0, 0);
@@ -69,30 +79,75 @@ public class RecordService extends Service {
 
     public static synchronized int average() { return count == 0 ? -127 : (int) Math.round(sum / (double) count); }
 
-    /** Adds a named point at the current reading (average of the last 5 seconds). x/y are plan fractions or -1. */
-    public static void mark(Context c, String label, double x, double y) {
-        long id = session;
-        if (id < 0) return;
-        Context app = c.getApplicationContext();
-        if (kind.equals(Store.WIFI)) {
+    /** One reading captured before a naming dialog. The saved row is also the row displayed on the map. */
+    public static final class MarkSnapshot {
+        public final long session;
+        public final Store.WifiRow wifi;
+        private final Store.CellRow cell;
+        private MarkSnapshot(long session, Store.WifiRow wifi, Store.CellRow cell) {
+            this.session = session;
+            this.wifi = wifi;
+            this.cell = cell;
+        }
+    }
+
+    public interface MarkCallback { void saved(Store.WifiRow row, boolean success); }
+
+    public static MarkSnapshot captureMark(Context c, long expectedSession) {
+        RecordService service = active;
+        if (service == null || service.stopped || service.recordingId != expectedSession) return null;
+        MarkSnapshot point;
+        if (Store.WIFI.equals(service.recordingKind)) {
             Store.WifiRow r = new Store.WifiRow();
             r.t = System.currentTimeMillis();
             r.rssi = recentAverage(5);
-            NetInfo.Conn k = NetInfo.conn(app);
+            NetInfo.Conn k = NetInfo.conn(c.getApplicationContext());
             r.link = k.link;
             r.freq = k.freq;
             r.bssid = k.bssid;
             r.ssid = k.ssid;
-            r.mark = label;
-            r.x = x;
-            r.y = y;
-            new Thread(() -> Store.addWifi(app, id, r)).start();
+            point = new MarkSnapshot(expectedSession, r, null);
         } else {
-            CellReader.Snapshot s = lastCell;
-            Store.CellRow r = cellRow(s);
-            r.mark = label;
-            new Thread(() -> Store.addCell(app, id, r)).start();
+            point = new MarkSnapshot(expectedSession, null, cellRow(lastCell));
         }
+        return active == service && !service.stopped ? point : null;
+    }
+
+    /** Queue the captured point with the samples; a stopped or replaced recording never receives it. */
+    public static void saveMark(Context c, MarkSnapshot point, String label, double x, double y, MarkCallback callback) {
+        RecordService service = active;
+        if (point == null || service == null) {
+            markFinished(c, point, false, callback);
+            return;
+        }
+        synchronized (service) {
+            if (service.stopped || active != service || service.recordingId != point.session) {
+                markFinished(c, point, false, callback);
+                return;
+            }
+            if (point.wifi != null) {
+                point.wifi.mark = label;
+                point.wifi.x = x;
+                point.wifi.y = y;
+            } else point.cell.mark = label;
+            boolean queued = service.worker.post(() -> {
+                boolean ok = !service.failed && (point.wifi != null ? service.saveWifi(point.wifi) : service.saveCell(point.cell));
+                markFinished(c, point, ok, callback);
+            });
+            if (!queued) markFinished(c, point, false, callback);
+        }
+    }
+
+    private static void markFinished(Context c, MarkSnapshot point, boolean ok, MarkCallback callback) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (callback != null) callback.saved(point == null ? null : point.wifi, ok);
+            else if (!ok) Toast.makeText(c.getApplicationContext(), R.string.data_mark_not_saved, Toast.LENGTH_LONG).show();
+        });
+    }
+
+    /** Adds a named point immediately. x/y are plan fractions or -1. */
+    public static void mark(Context c, String label, double x, double y) {
+        saveMark(c, captureMark(c, session), label, x, y, null);
     }
 
     public static synchronized int recentAverage(int n) {
@@ -122,13 +177,22 @@ public class RecordService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        kind = i.getStringExtra(KIND) == null ? Store.WIFI : i.getStringExtra(KIND);
-        slot = i.getIntExtra(SLOT, -1);
+        stopped = false;
+        failed = false;
+        saveFailed = false;
+        kind = recordingKind = i.getStringExtra(KIND) == null ? Store.WIFI : i.getStringExtra(KIND);
+        slot = recordingSlot = i.getIntExtra(SLOT, -1);
         boolean wifiSurvey = Store.WIFI.equals(kind);
-        session = Store.newSession(this, kind, i.getStringExtra(TITLE), i.getStringExtra(SITE), i.getStringExtra(PLAN),
-                i.getDoubleExtra(SCALE, 0), android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL,
-                wifiSurvey ? Prefs.calibration(this) : 0, i.getLongExtra(BEFORE, 0));
-        started = System.currentTimeMillis();
+        try {
+            recordingId = Store.newRecording(this, kind, i.getStringExtra(TITLE), i.getStringExtra(SITE), i.getStringExtra(PLAN),
+                    i.getDoubleExtra(SCALE, 0), android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL,
+                    wifiSurvey ? Prefs.calibration(this) : 0, i.getLongExtra(BEFORE, 0));
+        } catch (RuntimeException e) {
+            recordingId = -1;
+        }
+        if (recordingId < 0) { failSaving(); return START_NOT_STICKY; }
+        session = recordingId;
+        started = recordingStarted = System.currentTimeMillis();
         synchronized (RecordService.class) {
             recent.clear();
             roams.clear();
@@ -138,13 +202,15 @@ public class RecordService extends Service {
             max = -127;
         }
         lastCell = null;
-        running = true;
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifianalyzer:record");
         wake.acquire(LIMIT + 60_000);
         thread = new HandlerThread("record");
         thread.start();
         worker = new Handler(thread.getLooper());
+        active = this;
+        running = true;
+        Notify.manager(this).cancel(ID_SAVE_ERROR);
         worker.post(sample);
         return START_NOT_STICKY;
     }
@@ -153,13 +219,14 @@ public class RecordService extends Service {
         @Override public void run() {
             if (stopped) return;
             long now = System.currentTimeMillis();
-            if (now - started > LIMIT) { stopSelf(); return; }
-            if (kind.equals(Store.WIFI)) wifi(now);
-            if (slot >= 0 && tick % 2 == 0) cell();
+            if (now - recordingStarted > LIMIT) { stopSelf(); return; }
+            if (recordingKind.equals(Store.WIFI) && !wifi(now)) return;
+            if (recordingSlot >= 0 && tick % 2 == 0) cell();
+            if (stopped) return;
             if (tick % 5 == 0) {
-                long secs = (now - started) / 1000;
+                long secs = (now - recordingStarted) / 1000;
                 Notify.manager(RecordService.this).notify(Notify.ID_RECORD, notification(getString(R.string.record_progress,
-                        Fmt.clock(secs), kind.equals(Store.WIFI) ? lastRssi + " dBm" : rsrpText())));
+                        Fmt.clock(secs), recordingKind.equals(Store.WIFI) ? lastRssi + " dBm" : rsrpText())));
             }
             tick++;
             worker.postDelayed(this, 1000);
@@ -171,7 +238,7 @@ public class RecordService extends Service {
         return s == null || s.rsrp == null ? "-" : "RSRP " + s.rsrp;
     }
 
-    private void wifi(long now) {
+    private boolean wifi(long now) {
         NetInfo.Conn k = NetInfo.conn(this);
         Store.WifiRow r = new Store.WifiRow();
         r.t = now;
@@ -180,9 +247,11 @@ public class RecordService extends Service {
         r.freq = k.freq;
         r.bssid = k.bssid;
         r.ssid = k.ssid;
-        Store.addWifi(this, session, r);
+        if (!saveWifi(r)) return false;
+        if (active != this) return true;
         roaming.offer(now, k.connected ? k.bssid : null, k.rssi);
         synchronized (RecordService.class) {
+            if (active != this) return true;
             lastRssi = r.rssi;
             push(r.rssi);
             if (r.rssi > -127) {
@@ -194,17 +263,57 @@ public class RecordService extends Service {
             }
             if (roaming.events().size() > roams.size()) roams.add(roaming.events().get(roaming.events().size() - 1));
         }
+        return true;
     }
 
     private void cell() {
-        CellReader.read(this, slot, s -> {
-            if (stopped || session < 0) return;
-            lastCell = s;
-            final long id = session;
+        CellReader.read(this, recordingSlot, s -> {
+            if (stopped) return;
             final Store.CellRow r = cellRow(s);
-            if (worker != null) worker.post(() -> Store.addCell(RecordService.this, id, r));
-            if (!kind.equals(Store.WIFI)) synchronized (RecordService.class) { push(s.rsrp == null ? -999 : s.rsrp); }
+            if (worker != null) worker.post(() -> {
+                if (stopped || !saveCell(r) || active != RecordService.this) return;
+                lastCell = s;
+                if (!recordingKind.equals(Store.WIFI)) synchronized (RecordService.class) {
+                    if (active == RecordService.this) push(s.rsrp == null ? -999 : s.rsrp);
+                }
+            });
         });
+    }
+
+    private boolean saveWifi(Store.WifiRow row) {
+        try { if (Store.addWifi(this, recordingId, row) >= 0) return true; } catch (RuntimeException ignored) { }
+        failSaving();
+        return false;
+    }
+
+    private boolean saveCell(Store.CellRow row) {
+        try { if (Store.addCell(this, recordingId, row) >= 0) return true; } catch (RuntimeException ignored) { }
+        failSaving();
+        return false;
+    }
+
+    private synchronized void failSaving() {
+        if (failed) return;
+        failed = true;
+        stopped = true;
+        if (worker != null) worker.removeCallbacks(sample);
+        main.post(() -> {
+            reportSaveFailure();
+            stopSelf();
+        });
+    }
+
+    private void reportSaveFailure() {
+        saveFailed = true;
+        Toast.makeText(getApplicationContext(), R.string.data_record_save_failed, Toast.LENGTH_LONG).show();
+        if (Notify.allowed(this)) {
+            try {
+                Notify.manager(this).notify(ID_SAVE_ERROR, Notify.builder(this, Notify.DONE)
+                        .setContentTitle(getString(R.string.record_title)).setContentText(getString(R.string.data_record_save_failed))
+                        .setStyle(new Notification.BigTextStyle().bigText(getString(R.string.data_record_save_failed)))
+                        .setAutoCancel(true).setContentIntent(Notify.activity(this, ID_SAVE_ERROR, MainActivity.class)).build());
+            } catch (RuntimeException ignored) { }
+        }
     }
 
     static Store.CellRow cellRow(CellReader.Snapshot s) {
@@ -238,19 +347,27 @@ public class RecordService extends Service {
     }
 
     @Override public void onDestroy() {
-        stopped = true;
-        if (worker != null) worker.removeCallbacksAndMessages(null);
-        final long id = session;
-        if (id >= 0) {
-            final Context app = getApplicationContext();
-            final Handler h = worker;
-            Runnable end = () -> Store.endSession(app, id, null);
-            if (h != null) h.post(end); else end.run();
+        synchronized (this) {
+            stopped = true;
+            if (worker != null) worker.removeCallbacks(sample);
+            if (active == this) {
+                active = null;
+                running = false;
+                session = -1;
+            }
+            final long id = recordingId;
+            if (id >= 0) {
+                final Context app = getApplicationContext();
+                final Handler h = worker;
+                Runnable end = () -> {
+                    try { Store.endRecording(app, id); }
+                    catch (RuntimeException e) { main.post(this::reportSaveFailure); }
+                };
+                if (h == null || !h.post(end)) end.run();
+            }
+            if (thread != null) thread.quitSafely();
         }
-        if (thread != null) thread.quitSafely();
         if (wake != null && wake.isHeld()) wake.release();
-        running = false;
-        session = -1;
         Notify.background(this);
         super.onDestroy();
     }

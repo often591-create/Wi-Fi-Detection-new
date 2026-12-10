@@ -2,6 +2,7 @@ package app.wifianalyzer.ui;
 
 import android.Manifest;
 import android.os.Build;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -24,7 +25,7 @@ final class CellPage extends Page {
     private LineChart chart;
     private Button record;
     private int slot;
-    private boolean reading, asked;
+    private boolean reading;
     private final List<Integer>[] history = newHistory();
     private CellReader.Snapshot last;
 
@@ -77,10 +78,11 @@ final class CellPage extends Page {
     }
 
     @Override void shown() {
-        if (!CellReader.permitted(a) && !asked) {
-            asked = true;
+        if (!CellReader.permitted(a) && !a.askedPermissions("cell.read")) {
+            Bundle args = new Bundle();
+            args.putInt("slot", slot);
             a.ask(new String[]{Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION},
-                    a.getString(R.string.why_cell), () -> { CellReader.watch(a, slot); read(); });
+                    R.string.why_cell, "cell.read", args);
         } else {
             CellReader.watch(a, slot);
             read();
@@ -192,9 +194,25 @@ final class CellPage extends Page {
         need.add(Manifest.permission.READ_PHONE_STATE);
         need.add(Manifest.permission.ACCESS_FINE_LOCATION);
         if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
-        a.ask(need.toArray(new String[0]), a.getString(R.string.why_record), () -> {
-            if (CellReader.permitted(a)) RecordService.start(a, slot == 0 ? Store.CELL1 : Store.CELL2, null, null, null, slot);
-        });
+        Bundle args = new Bundle();
+        args.putInt("slot", slot);
+        a.ask(need.toArray(new String[0]), R.string.why_record, "cell.record", args);
+    }
+
+    void permissionsComplete(String operation, Bundle args) {
+        int selected = Math.max(0, Math.min(1, args.getInt("slot")));
+        if ("cell.read".equals(operation)) {
+            if (slot != selected) { CellReader.unwatch(slot); slot = selected; last = null; }
+            if (CellReader.permitted(a)) CellReader.watch(a, slot);
+            read(); // The denied case renders the existing permission explanation, without reasking.
+        } else if ("cell.record".equals(operation)) {
+            if (!CellReader.permitted(a)) {
+                Ui.message(a, a.getString(R.string.permission_title), a.getString(R.string.why_cell));
+                return;
+            }
+            if (!RecordService.running)
+                RecordService.start(a, selected == 0 ? Store.CELL1 : Store.CELL2, null, null, null, selected);
+        }
     }
 
     private void share() {

@@ -1,6 +1,7 @@
 package app.wifianalyzer.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
@@ -14,13 +15,17 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import app.wifianalyzer.R;
+import java.util.ArrayList;
 
 /** Shared screen frame: title bar with back, window insets, permission and document-picker callbacks. */
 public abstract class BaseActivity extends Activity {
-    public interface Result { void done(Uri uri); }
-
-    private final SparseArray<Result> results = new SparseArray<>();
-    private final SparseArray<Runnable> granted = new SparseArray<>();
+    // Only small operation identifiers/arguments live in saved state; never captured Activities,
+    // Bitmaps or export bodies. Results can then be dispatched to a newly created Activity.
+    private SparseArray<Bundle> documents = new SparseArray<>();
+    private SparseArray<Bundle> permissions = new SparseArray<>();
+    private ArrayList<String> prompted = new ArrayList<>();
+    private AlertDialog permissionDialog;
+    private boolean resumed;
     private int nextCode = 100;
 
     protected LinearLayout frame;
@@ -31,9 +36,59 @@ public abstract class BaseActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (b != null) {
+            nextCode = b.getInt("request.next", 100);
+            SparseArray<Bundle> restored = b.getSparseParcelableArray("request.documents");
+            if (restored != null) documents = restored;
+            restored = b.getSparseParcelableArray("request.permissions");
+            if (restored != null) permissions = restored;
+            ArrayList<String> asked = b.getStringArrayList("request.prompted");
+            if (asked != null) prompted = asked;
+        }
         frame = Ui.column(this);
         frame.setBackgroundColor(getColor(R.color.bg));
         Ui.applyInsets(frame);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("request.next", nextCode);
+        out.putSparseParcelableArray("request.documents", documents);
+        out.putSparseParcelableArray("request.permissions", permissions);
+        out.putStringArrayList("request.prompted", prompted);
+    }
+
+    public void createDocument(String mime, String name, String operation, Bundle args) {
+        pickDocument(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(mime).putExtra(Intent.EXTRA_TITLE, name), operation, args);
+    }
+
+    public void openDocument(String[] mimes, String operation, Bundle args) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+        if (mimes.length == 1) intent.setType(mimes[0]);
+        else intent.setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, mimes);
+        pickDocument(intent, operation, args);
+    }
+
+    private void pickDocument(Intent intent, String operation, Bundle args) {
+        int code = nextCode++;
+        Bundle request = args == null ? new Bundle() : new Bundle(args);
+        request.putString("operation", operation);
+        documents.put(code, request);
+        try { startActivityForResult(intent, code); }
+        catch (RuntimeException e) {
+            documents.remove(code);
+            onDocumentCancelled(operation, request);
+            Ui.message(this, getString(R.string.error), getString(R.string.no_picker));
+        }
+    }
+
+    /** Stable operation dispatch, called after onCreate even following process recreation. */
+    protected void onDocumentResult(String operation, Bundle args, Uri uri) {
+        if (DocumentExport.OPERATION.equals(operation)) DocumentExport.finish(this, args, uri);
+    }
+    protected void onDocumentCancelled(String operation, Bundle args) {
+        if (DocumentExport.OPERATION.equals(operation)) DocumentExport.cancel(this, args);
     }
 
     /** Sets the screen content under a title bar; back is shown when {@code back} is true. */
@@ -65,67 +120,121 @@ public abstract class BaseActivity extends Activity {
         setContentView(frame);
     }
 
-    /** Opens a system picker / creator and calls back with the chosen document. */
-    public void pick(Intent i, Result r) {
-        int code = nextCode++;
-        results.put(code, r);
-        try {
-            startActivityForResult(i, code);
-        } catch (RuntimeException e) {
-            results.remove(code);
-            Ui.message(this, getString(R.string.error), getString(R.string.no_picker));
-        }
-    }
-
-    /** Asks for a new document to write, e.g. a CSV or PDF export. */
-    public void create(String mime, String name, Result r) {
-        pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
-                .putExtra(Intent.EXTRA_TITLE, name), r);
-    }
-
-    public void open(String mime, Result r) {
-        pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime), r);
-    }
-
-    /** Opens a file of any of the given types. */
-    public void open(String[] mimes, Result r) {
-        pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(Intent.EXTRA_MIME_TYPES, mimes), r);
-    }
-
     @Override protected void onActivityResult(int code, int result, Intent data) {
-        Result r = results.get(code);
-        results.remove(code);
-        if (r != null && result == RESULT_OK && data != null && data.getData() != null) r.done(data.getData());
-        else super.onActivityResult(code, result, data);
+        Bundle request = documents.get(code);
+        if (request != null) {
+            documents.remove(code); // Consume first, so duplicate delivery cannot repeat a write/start.
+            String operation = request.getString("operation", "");
+            if (result == RESULT_OK && data != null && data.getData() != null)
+                onDocumentResult(operation, request, data.getData());
+            else onDocumentCancelled(operation, request);
+            return;
+        }
+        super.onActivityResult(code, result, data);
     }
 
     public boolean has(String permission) { return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED; }
 
     /**
-     * Explains why, then asks for the permissions; {@code then} runs afterwards whatever the answer,
-     * so callers re-check what they got.
+     * Explains why, then requests permissions. Only the operation and its small arguments are saved;
+     * the current Activity dispatches the continuation after either answer and rechecks permission.
      */
-    public void ask(String[] permissions, CharSequence why, Runnable then) {
+    public void ask(String[] requested, int why, String operation, Bundle args) {
+        for (int n = 0; n < permissions.size(); n++)
+            if (operation.equals(permissions.valueAt(n).getString("operation"))) return;
+        Bundle arguments = args == null ? new Bundle() : new Bundle(args);
+        ArrayList<String> requestNames = new ArrayList<>();
+        for (String name : requested) if (!requestNames.contains(name)) requestNames.add(name);
+        // Android 12+ expects coarse and fine together when offering the precise-location choice.
+        if (requestNames.contains(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                && !requestNames.contains(android.Manifest.permission.ACCESS_COARSE_LOCATION))
+            requestNames.add(android.Manifest.permission.ACCESS_COARSE_LOCATION);
         boolean all = true;
-        for (String p : permissions) all &= has(p);
-        if (all) { then.run(); return; }
+        for (String p : requestNames) all &= has(p);
+        if (all) { onPermissionsComplete(operation, arguments); return; }
+        if (!prompted.contains(operation)) prompted.add(operation);
         int code = nextCode++;
-        granted.put(code, then);
-        if (why == null) {
-            requestPermissions(permissions, code);
-            return;
-        }
-        new android.app.AlertDialog.Builder(this).setTitle(R.string.permission_title).setMessage(why)
-                .setPositiveButton(R.string.continue_, (d, w) -> requestPermissions(permissions, code))
-                .setNegativeButton(R.string.cancel, (d, w) -> { granted.remove(code); then.run(); })
+        Bundle request = new Bundle();
+        request.putString("operation", operation);
+        request.putBundle("args", arguments);
+        request.putStringArray("permissions", requestNames.toArray(new String[0]));
+        request.putInt("why", why);
+        request.putBoolean("system", false);
+        permissions.put(code, request);
+        advancePermissions();
+    }
+
+    /** Automatic prompts use this to avoid asking again merely because the Activity was rebuilt. */
+    public boolean askedPermissions(String operation) { return prompted.contains(operation); }
+
+    /** Called exactly once per completed request, including explanation cancellation or denial. */
+    protected void onPermissionsComplete(String operation, Bundle args) { }
+
+    /** Kept separate so lifecycle tests can control the system response without opening OS UI. */
+    protected void launchPermissions(String[] requested, int code) { requestPermissions(requested, code); }
+
+    private void advancePermissions() {
+        if (!resumed || isFinishing() || isDestroyed() || permissionDialog != null) return;
+        // Android accepts one permission request at a time. Restored system requests keep waiting
+        // for the framework result; relaunching one could cancel it or request a denial repeatedly.
+        for (int n = 0; n < permissions.size(); n++)
+            if (permissions.valueAt(n).getBoolean("system")) return;
+        if (permissions.size() == 0) return;
+        final int code = permissions.keyAt(0);
+        Bundle request = permissions.valueAt(0);
+        int why = request.getInt("why");
+        if (why == 0) { requestSystemPermissions(code); return; }
+        permissionDialog = new AlertDialog.Builder(this).setTitle(R.string.permission_title).setMessage(why)
+                .setPositiveButton(R.string.continue_, (d, w) -> {
+                    permissionDialog = null;
+                    requestSystemPermissions(code);
+                })
+                .setNegativeButton(R.string.cancel, (d, w) -> {
+                    permissionDialog = null;
+                    completePermissions(code);
+                })
                 .setCancelable(false).show();
     }
 
+    private void requestSystemPermissions(int code) {
+        Bundle request = permissions.get(code);
+        if (request == null || request.getBoolean("system")) return;
+        request.putBoolean("system", true);
+        try { launchPermissions(request.getStringArray("permissions"), code); }
+        catch (RuntimeException e) { completePermissions(code); }
+    }
+
+    private void completePermissions(int code) {
+        Bundle request = permissions.get(code);
+        if (request != null) {
+            permissions.remove(code); // Consume before dispatch; duplicate results cannot restart work.
+            onPermissionsComplete(request.getString("operation", ""), request.getBundle("args"));
+        }
+        advancePermissions();
+    }
+
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-        Runnable then = granted.get(code);
-        granted.remove(code);
-        if (then != null) then.run();
+        if (permissions.get(code) != null) completePermissions(code);
+        else super.onRequestPermissionsResult(code, p, r);
+    }
+
+    @Override protected void onPostResume() {
+        super.onPostResume();
+        resumed = true;
+        advancePermissions();
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        if (permissionDialog != null) {
+            permissionDialog.dismiss();
+            permissionDialog = null;
+        }
+        super.onDestroy();
     }
 
     /** App details in system settings, for permissions the user denied permanently. */

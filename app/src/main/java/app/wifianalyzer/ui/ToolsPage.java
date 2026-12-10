@@ -41,8 +41,9 @@ final class ToolsPage extends Page {
     private volatile int barValue = -1;
     private String shownLog = "";
     private String shownWired = "";
-    private final AtomicBoolean cancelled = new AtomicBoolean();
+    private AtomicBoolean cancelled = new AtomicBoolean();
     private volatile boolean busy;
+    private int taskGeneration;
     private String shownObserve = "";
     private final List<View> toolButtons = new ArrayList<>();
 
@@ -162,21 +163,29 @@ final class ToolsPage extends Page {
         List<String> need = new ArrayList<>();
         need.add(Manifest.permission.ACCESS_FINE_LOCATION);
         if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
-        a.ask(need.toArray(new String[0]), a.getString(R.string.why_observe), () -> {
-            ObserveService.start(a);
-            shownObserve = "";
-        });
+        a.ask(need.toArray(new String[0]), R.string.why_observe, "tools.observe", null);
+    }
+
+    void permissionsComplete() {
+        if (!a.has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            Ui.message(a, a.getString(R.string.permission_title), a.getString(R.string.why_observe));
+            return;
+        }
+        if (!ObserveService.running) ObserveService.start(a);
+        shownObserve = "";
     }
 
     // ---------- tools ----------
 
-    private interface Job { void run(StringBuilder log) throws Exception; }
+    interface Job { void run(StringBuilder log, AtomicBoolean cancel) throws Exception; }
 
     /** Runs a tool in the background, streaming its log into the output box. */
     private void run(String title, Job job) {
         if (busy) return;
         busy = true;
-        cancelled.set(false);
+        final int generation = ++taskGeneration;
+        final AtomicBoolean taskCancel = new AtomicBoolean();
+        cancelled = taskCancel;
         for (View b : toolButtons) b.setEnabled(false);
         cancel.setVisibility(View.VISIBLE);
         final StringBuilder log = new StringBuilder(title).append('\n');
@@ -186,11 +195,12 @@ final class ToolsPage extends Page {
         out.setText(shownLog);
         new Thread(() -> {
             try {
-                job.run(log);
+                job.run(log, taskCancel);
             } catch (Exception e) {
                 synchronized (log) { log.append(a.getString(R.string.tool_error, e.getClass().getSimpleName())); }
             }
             a.runOnUiThread(() -> {
+                if (generation != taskGeneration) return;
                 busy = false;
                 for (View b : toolButtons) b.setEnabled(true);
                 cancel.setVisibility(View.GONE);
@@ -202,11 +212,11 @@ final class ToolsPage extends Page {
                 out.setText(shownLog);
             });
         }, "tool").start();
-        refreshLog(log);
+        refreshLog(log, generation);
     }
 
-    private void refreshLog(StringBuilder log) {
-        if (!busy) return;
+    private void refreshLog(StringBuilder log, int generation) {
+        if (!busy || generation != taskGeneration) return;
         String text;
         synchronized (log) { text = log.toString(); }
         // Only touch the selectable log when its text really changed, so a selection is not reset every tick.
@@ -219,7 +229,7 @@ final class ToolsPage extends Page {
             String l = live;
             if (!l.contentEquals(liveText.getText())) liveText.setText(l);
         }
-        out.postDelayed(() -> refreshLog(log), 400);
+        out.postDelayed(() -> refreshLog(log, generation), 400);
     }
 
     /** Live progress line and bar (0..1) for a running tool; shown by refreshLog(). */
@@ -242,7 +252,7 @@ final class ToolsPage extends Page {
     private void ping() {
         Ui.input(a, a.getString(R.string.tool_ping), a.getString(R.string.host_hint), defaultTarget(), false, host -> {
             if (host.isEmpty()) return;
-            run(a.getString(R.string.tool_ping) + " " + host, log -> {
+            run(a.getString(R.string.tool_ping) + " " + host, (log, cancelled) -> {
                 double[] r = NetTools.probe(host, 20);
                 if (r == null) add(log, a.getString(R.string.tool_cannot_run));
                 else if (r[1] < 0) add(log, a.getString(R.string.no_answer) + app.wifianalyzer.data.Lang.fw(a, "（") + Fmt.pct(r[0]) + app.wifianalyzer.data.Lang.fw(a, "）"));
@@ -254,7 +264,7 @@ final class ToolsPage extends Page {
     private void trace() {
         Ui.input(a, a.getString(R.string.tool_trace), a.getString(R.string.host_hint), "8.8.8.8", false, host -> {
             if (host.isEmpty()) return;
-            run(a.getString(R.string.tool_trace) + " " + host, log -> {
+            run(a.getString(R.string.tool_trace) + " " + host, (log, cancelled) -> {
                 boolean ok = NetTools.traceroute(host, (ttl, address, ms) ->
                         add(log, String.format(java.util.Locale.US, "%2d  %-16s %s", ttl, address.isEmpty() ? "*" : address,
                                 ms.isEmpty() ? "" : ms + " ms")), cancelled);
@@ -265,7 +275,7 @@ final class ToolsPage extends Page {
     }
 
     private void dnsBench() {
-        run(a.getString(R.string.tool_dns), log -> {
+        run(a.getString(R.string.tool_dns), (log, cancelled) -> {
             NetInfo.Link l = NetInfo.link(a);
             Map<String, String> servers = new java.util.LinkedHashMap<>();
             if (l != null) for (String s : l.dns.split(" ")) if (!s.isEmpty() && !s.contains(":")) servers.put(s, a.getString(R.string.dns_current));
@@ -280,8 +290,9 @@ final class ToolsPage extends Page {
                 if (cancelled.get()) break;
                 List<Long> times = new ArrayList<>();
                 int fails = 0;
-                for (int round = 0; round < 2; round++)
+                for (int round = 0; round < 2 && !cancelled.get(); round++)
                     for (String h : hosts) {
+                        if (cancelled.get()) break;
                         long[] r = NetTools.dns(NetInfo.wifiNetwork(a), e.getKey(), h);
                         if (r[0] >= 0 && r[1] == 0) times.add(r[0]); else fails++;
                     }
@@ -309,7 +320,7 @@ final class ToolsPage extends Page {
             } catch (NumberFormatException e) {
                 return;
             }
-            run(a.getString(R.string.tool_port) + " " + text, log -> {
+            run(a.getString(R.string.tool_port) + " " + text, (log, cancelled) -> {
                 long open = NetTools.tcp(null, host, port, 3000, false);
                 long any = open >= 0 ? open : NetTools.tcp(null, host, port, 3000, true);
                 add(log, open >= 0 ? a.getString(R.string.port_open, Fmt.ms(open))
@@ -319,7 +330,7 @@ final class ToolsPage extends Page {
     }
 
     private void mtu() {
-        run(a.getString(R.string.tool_mtu), log -> {
+        run(a.getString(R.string.tool_mtu), (log, cancelled) -> {
             int m = NetTools.mtu(defaultTarget());
             add(log, m < 0 ? a.getString(R.string.mtu_unknown) : a.getString(R.string.mtu_result, m));
             if (m > 0 && m < 1500) add(log, a.getString(R.string.mtu_low));
@@ -327,7 +338,7 @@ final class ToolsPage extends Page {
     }
 
     private void ipv6() {
-        run(a.getString(R.string.tool_ipv6), log -> {
+        run(a.getString(R.string.tool_ipv6), (log, cancelled) -> {
             NetInfo.Link l = NetInfo.link(a);
             add(log, l != null && l.ipv6Global ? a.getString(R.string.ipv6_addr, l.ipv6) : a.getString(R.string.ipv6_no_addr));
             long cf = NetTools.tcp(NetInfo.wifiNetwork(a), "2606:4700:4700::1111", 443, 3000, false);
@@ -347,7 +358,7 @@ final class ToolsPage extends Page {
         boolean metered = NetInfo.metered(a);
         new AlertDialog.Builder(a).setTitle(R.string.tool_speed)
                 .setMessage(a.getString(metered ? R.string.speed_warn_metered : R.string.speed_warn, Prefs.speedServer(a)))
-                .setPositiveButton(R.string.start, (d, w) -> run(a.getString(R.string.tool_speed), log -> {
+                .setPositiveButton(R.string.start, (d, w) -> run(a.getString(R.string.tool_speed), (log, cancelled) -> {
                     final int via = NetInfo.via(a);
                     add(log, a.getString(via == NetInfo.VIA_WIFI ? R.string.speed_via_wifi
                             : via == NetInfo.VIA_CELL ? R.string.speed_via_cell
@@ -405,11 +416,11 @@ final class ToolsPage extends Page {
                 planMbps = 0;
             }
             final double p = planMbps;
-            run(a.getString(R.string.compare_button), log -> {
+            run(a.getString(R.string.compare_button), (log, cancelled) -> {
                 add(log, a.getString(R.string.compare_running));
-                Compare.Leg wired = leg(log, R.string.compare_leg_wired, NetInfo.ethernetNetwork(a));
+                Compare.Leg wired = leg(log, R.string.compare_leg_wired, NetInfo.ethernetNetwork(a), cancelled);
                 if (cancelled.get()) return;
-                Compare.Leg wifi = leg(log, R.string.compare_leg_wifi, NetInfo.wifiNetwork(a));
+                Compare.Leg wifi = leg(log, R.string.compare_leg_wifi, NetInfo.wifiNetwork(a), cancelled);
                 if (cancelled.get()) return;
                 List<Compare.Verdict> v = Compare.judge(wired, wifi, p);
                 add(log, "\n" + a.getString(R.string.compare_result));
@@ -426,7 +437,7 @@ final class ToolsPage extends Page {
         });
     }
 
-    private Compare.Leg leg(StringBuilder log, int name, android.net.Network n) {
+    private Compare.Leg leg(StringBuilder log, int name, android.net.Network n, AtomicBoolean cancelled) {
         add(log, "\n" + a.getString(name));
         Compare.Leg l = Probe.leg(a, n, this::progress, cancelled);
         if (!l.ok) {
@@ -448,7 +459,7 @@ final class ToolsPage extends Page {
         final String network = NetInfo.networkKey(a);
         // Lists saved by older versions used a coarser key; move this network's list over once.
         new Thread(() -> Store.migrateDevices(a, NetInfo.legacyNetworkKey(a), network)).start();
-        run(a.getString(R.string.devices_scan), log -> {
+        run(a.getString(R.string.devices_scan), (log, cancelled) -> {
             String base = l.ip.substring(0, l.ip.lastIndexOf('.') + 1);
             add(log, a.getString(R.string.devices_range, base));
             Map<Integer, String> found = Collections.synchronizedMap(new TreeMap<>());
@@ -463,7 +474,10 @@ final class ToolsPage extends Page {
                 });
             }
             pool.shutdown();
-            pool.awaitTermination(120, TimeUnit.SECONDS);
+            if (!pool.awaitTermination(120, TimeUnit.SECONDS)) {
+                cancelled.set(true);
+                pool.shutdownNow();
+            }
             List<String> fresh = new ArrayList<>();
             synchronized (found) {
                 for (Map.Entry<Integer, String> e : found.entrySet())

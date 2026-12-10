@@ -36,6 +36,9 @@ public class DownloadActivity extends BaseActivity {
     private ProgressBar bar;
     private TextView status;
     private boolean probing;
+    private Downloader.Cancellation probeCancellation;
+    private static final String PICK_DOWNLOAD = "download-destination";
+    private static final String NOTIFY_PERMISSION = "download.notify";
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -90,8 +93,27 @@ public class DownloadActivity extends BaseActivity {
         cancel = Ui.button(this, getString(R.string.dl_cancel), v -> confirmCancel());
         box.addView(cancel);
         content(getString(R.string.dl_title), true, Ui.scroll(box));
-        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS))
-            ask(new String[]{Manifest.permission.POST_NOTIFICATIONS}, getString(R.string.why_download_notify), () -> { });
+        if (saved != null) {
+            url.setText(saved.getString("download.url", ""));
+            hash.setText(saved.getString("download.hash", ""));
+            metered.setChecked(saved.getBoolean("download.metered"));
+            int selected = saved.getInt("download.threads", 8);
+            for (int n = 0; n < threads.getChildCount(); n++) {
+                View child = threads.getChildAt(n);
+                if (Integer.valueOf(selected).equals(child.getTag())) threads.check(child.getId());
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)
+                && !askedPermissions(NOTIFY_PERMISSION))
+            ask(new String[]{Manifest.permission.POST_NOTIFICATIONS}, R.string.why_download_notify, NOTIFY_PERMISSION, null);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle saved) {
+        super.onSaveInstanceState(saved);
+        saved.putString("download.url", url.getText().toString());
+        saved.putString("download.hash", hash.getText().toString());
+        saved.putBoolean("download.metered", metered.isChecked());
+        saved.putInt("download.threads", chosenThreads());
     }
 
     @Override protected void onResume() {
@@ -102,6 +124,19 @@ public class DownloadActivity extends BaseActivity {
     @Override protected void onPause() {
         ui.removeCallbacks(tick);
         super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        stopProbe();
+        ui.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    @Override protected void onPermissionsComplete(String operation, Bundle args) {
+        if (NOTIFY_PERMISSION.equals(operation)) {
+            // Notifications are optional; denial does not prevent a user-started download.
+            refresh();
+        } else super.onPermissionsComplete(operation, args);
     }
 
     private int chosenThreads() {
@@ -121,15 +156,19 @@ public class DownloadActivity extends BaseActivity {
         url.setEnabled(!kept && !running && !probing);
         hash.setEnabled(!kept && !running && !probing);
         paste.setEnabled(!kept && !running && !probing);
-        for (int i = 0; i < threads.getChildCount(); i++) threads.getChildAt(i).setEnabled(!running);
-        metered.setEnabled(!running);
+        for (int i = 0; i < threads.getChildCount(); i++) threads.getChildAt(i).setEnabled(!running && !probing);
+        metered.setEnabled(!running && !probing);
         start.setEnabled(!probing);
         start.setText(running ? R.string.dl_pause : kept ? R.string.dl_resume : R.string.dl_start);
-        cancel.setVisibility(running || kept ? View.VISIBLE : View.GONE);
+        cancel.setVisibility(probing || running || kept ? View.VISIBLE : View.GONE);
+        cancel.setText(probing ? R.string.cancel : R.string.dl_cancel);
         int p = DownloadService.percent;
         if (p < 0 && kept && !running) {
             long done = 0, size = s.getLong("size", -1);
-            for (String x : s.getString("progress", "").split(",")) if (!x.isEmpty()) done += Long.parseLong(x);
+            try {
+                for (String x : s.getString("progress", "").split(","))
+                    if (!x.isEmpty()) done = Math.addExact(done, Math.max(0, Long.parseLong(x)));
+            } catch (NumberFormatException | ArithmeticException e) { done = 0; }
             p = size > 0 ? (int) (done * 100 / size) : 0;
         }
         bar.setProgress(Math.max(0, p));
@@ -151,6 +190,7 @@ public class DownloadActivity extends BaseActivity {
     }
 
     private void probe() {
+        if (probing) return;
         final String link = url.getText().toString().trim();
         if (!link.startsWith("http://") && !link.startsWith("https://")) {
             DownloadService.status = getString(R.string.dl_need_link);
@@ -162,13 +202,16 @@ public class DownloadActivity extends BaseActivity {
             return;
         }
         probing = true;
+        final Downloader.Cancellation cancellation = new Downloader.Cancellation();
+        probeCancellation = cancellation;
         status.setText(R.string.dl_checking);
+        refresh();
         final Downloader.Opener opener = DownloadService.opener(this, metered.isChecked());
         new Thread(() -> {
             Downloader.Info info = null;
             String error = null;
             try {
-                info = Downloader.probe(opener, link);
+                info = Downloader.probe(opener, link, cancellation);
             } catch (Downloader.Fatal e) {
                 error = Texts.download(this, e.getMessage());
             } catch (Exception e) {
@@ -178,40 +221,78 @@ public class DownloadActivity extends BaseActivity {
             final Downloader.Info found = info;
             final String message = error;
             ui.post(() -> {
+                if (probeCancellation != cancellation || cancellation.isStopped() || isFinishing() || isDestroyed()) return;
+                probeCancellation = null;
                 probing = false;
-                if (isDestroyed()) return;
                 DownloadService.percent = -1;
                 if (found == null) DownloadService.status = message;
                 else confirm(found, h);
+                refresh();
             });
         }).start();
     }
 
+    private void stopProbe() {
+        Downloader.Cancellation cancellation = probeCancellation;
+        probeCancellation = null;
+        probing = false;
+        if (cancellation != null) cancellation.stop();
+    }
+
     private void confirm(final Downloader.Info info, final String sha) {
         DownloadService.status = "";
+        boolean resumable = info.ranges && Downloader.resume(info.size, info.size, info.tag, info.tag,
+                !sha.isEmpty()) == Downloader.Resume.RESUME;
         String msg = getString(R.string.dl_size, info.size < 0 ? getString(R.string.unknown) : Fmt.size(info.size))
-                + "\n" + getString(info.ranges ? R.string.dl_ranges : R.string.dl_no_ranges)
+                + "\n" + getString(!info.ranges ? R.string.dl_no_ranges
+                        : resumable ? R.string.dl_ranges : R.string.dl_unverified_ranges)
                 + (info.insecure ? "\n\n" + getString(R.string.dl_insecure) : "");
         new AlertDialog.Builder(this).setTitle(info.name).setMessage(msg)
                 .setPositiveButton(R.string.dl_choose, (x, w) -> {
-                    DownloadService.state(this).edit().clear()
-                            .putString("url", info.url).putString("name", info.name).putLong("size", info.size)
-                            .putString("tag", info.tag).putString("sha256", sha).putInt("threads", chosenThreads())
-                            .putBoolean("metered", metered.isChecked()).apply();
-                    create("application/octet-stream", info.name, uri -> {
-                        try {
-                            getContentResolver().takePersistableUriPermission(uri,
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        } catch (SecurityException ignored) {
-                        }
-                        DownloadService.state(this).edit().putString("uri", uri.toString()).apply();
-                        Notify.start(this, new Intent(this, DownloadService.class));
-                    });
+                    Bundle request = new Bundle();
+                    request.putString("url", info.url);
+                    request.putString("name", info.name);
+                    request.putLong("size", info.size);
+                    request.putString("tag", info.tag);
+                    request.putString("sha256", sha);
+                    request.putInt("threads", chosenThreads());
+                    request.putBoolean("metered", metered.isChecked());
+                    createDocument("application/octet-stream", info.name, PICK_DOWNLOAD, request);
                 })
                 .setNegativeButton(R.string.cancel, null).show();
     }
 
+    @Override protected void onDocumentResult(String operation, Bundle request, android.net.Uri uri) {
+        if (!PICK_DOWNLOAD.equals(operation)) { super.onDocumentResult(operation, request, uri); return; }
+        // A different screen may have started a job while this picker was open.
+        if (DownloadService.running || unfinished()) {
+            Ui.message(this, getString(R.string.dl_title), getString(R.string.dl_existing_job));
+            return;
+        }
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException ignored) { }
+        boolean saved = DownloadService.state(this).edit().clear()
+                .putString("url", request.getString("url", ""))
+                .putString("name", request.getString("name", ""))
+                .putLong("size", request.getLong("size", -1))
+                .putString("tag", request.getString("tag", ""))
+                .putString("sha256", request.getString("sha256", ""))
+                .putInt("threads", request.getInt("threads", 8))
+                .putBoolean("metered", request.getBoolean("metered"))
+                .putString("uri", uri.toString()).commit();
+        if (saved) Notify.start(this, new Intent(this, DownloadService.class));
+        else Ui.message(this, getString(R.string.dl_title), getString(R.string.save_failed));
+    }
+
     private void confirmCancel() {
+        if (probing) {
+            stopProbe();
+            DownloadService.status = getString(R.string.tool_cancelled);
+            refresh();
+            return;
+        }
         Ui.confirm(this, getString(R.string.dl_cancel_confirm), getString(R.string.delete), () -> {
             if (DownloadService.running) startService(new Intent(this, DownloadService.class).setAction(DownloadService.CANCEL));
             else DownloadService.discard(this);
