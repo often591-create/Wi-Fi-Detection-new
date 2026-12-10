@@ -91,6 +91,7 @@ final class WifiPage extends Page {
         LinearLayout c4 = Ui.card(page, a.getString(R.string.networks_card));
         c4.addView(Ui.pair(a, Ui.button(a, a.getString(R.string.rescan), v -> scan(true)),
                 Ui.button(a, a.getString(R.string.export_csv), v -> export())));
+        c4.addView(Ui.note(a, a.getString(R.string.csv_text_note)));
         scanStatus = Ui.note(a, "");
         c4.addView(scanStatus);
         devOptions = Ui.button(a, a.getString(R.string.open_dev_options), v -> developerOptions());
@@ -322,8 +323,9 @@ final class WifiPage extends Page {
                 "center_mhz", "wifi_generation", "security", "capabilities"));
         String t = Fmt.iso(System.currentTimeMillis());
         for (WifiMath.Net n : nets)
-            b.append(Csv.line(t, n.ssid, n.bssid, n.rssi, n.freq, WifiMath.channel(n.freq), n.width, n.center, n.standard,
-                    Security.kind(n.caps).name(), n.caps));
+            b.append(Csv.line(t, Csv.spreadsheetText(n.ssid), Csv.spreadsheetText(n.bssid), n.rssi, n.freq,
+                    WifiMath.channel(n.freq), n.width, n.center, n.standard,
+                    Security.kind(n.caps).name(), Csv.spreadsheetText(n.caps)));
         DocumentExport.text(a, "text/csv", "wifi-scan-" + Fmt.fileStamp(System.currentTimeMillis()) + ".csv",
                 R.string.export_csv, b.toString(), true);
     }

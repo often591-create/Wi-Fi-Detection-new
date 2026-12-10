@@ -131,6 +131,96 @@ public class CoverageTest {
         assertEquals(0, result.after, 0);
     }
 
+    @Test public void laterNamedPointCannotBeConsumedByAnEarlierNewPoint() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("desk", .10, .50, -40));
+        Coverage.Mark extra = new Coverage.Mark("new point", .12, .50, -40);
+        Coverage.Mark desk = new Coverage.Mark("desk", .10, .50, -80);
+        for (List<Coverage.Mark> after : permutations(Arrays.asList(extra, desk))) {
+            List<Coverage.Pair> pairs = Coverage.pairs(before, after, 1, 1.5 / 20);
+            assertEquals(1, pairs.size());
+            assertEquals("desk", pairs.get(0).name);
+            assertEquals(-40, pairs.get(0).before, 0);
+            assertEquals(-80, pairs.get(0).after, 0);
+            Coverage.Comparison result = Coverage.compare(null, null, pairs, Coverage.TARGET);
+            assertEquals(Coverage.Comparison.Basis.PAIRS, result.basis);
+            assertEquals(1, result.before, 0);
+            assertEquals(0, result.after, 0);
+        }
+    }
+
+    @Test public void pairingDoesNotDependOnEitherSurveysRecordingOrder() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("desk", .10, .50, -40),
+                new Coverage.Mark("old east", .50, .50, -75), new Coverage.Mark("old west", .70, .50, -60));
+        List<Coverage.Mark> after = Arrays.asList(new Coverage.Mark("new point", .12, .50, -40),
+                new Coverage.Mark("desk", .10, .50, -80), new Coverage.Mark("east", .51, .50, -50),
+                new Coverage.Mark("west", .69, .50, -80));
+        for (List<Coverage.Mark> b : permutations(before)) for (List<Coverage.Mark> a : permutations(after)) {
+            List<Coverage.Pair> pairs = Coverage.pairs(b, a, 1, .075);
+            assertEquals(3, pairs.size());
+            java.util.Map<String, Double> oldValues = new java.util.HashMap<>();
+            for (Coverage.Pair pair : pairs) oldValues.put(pair.name, pair.before);
+            assertEquals(-40, oldValues.get("desk"), 0);
+            assertEquals(-75, oldValues.get("east"), 0);
+            assertEquals(-60, oldValues.get("west"), 0);
+            Coverage.Comparison result = Coverage.compare(null, null, pairs, Coverage.TARGET);
+            assertEquals(2.0 / 3, result.before, 0);
+            assertEquals(1.0 / 3, result.after, 0);
+        }
+    }
+
+    @Test public void geometricPairsAlsoReserveTheClosestMatchBeforeTheNextRound() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("old left", 0, .5, -80),
+                new Coverage.Mark("old right", .09, .5, -40));
+        List<Coverage.Mark> after = Arrays.asList(new Coverage.Mark("new middle", .04, .5, -60),
+                new Coverage.Mark("new left", 0, .5, -85));
+        for (List<Coverage.Mark> b : permutations(before)) for (List<Coverage.Mark> a : permutations(after)) {
+            List<Coverage.Pair> pairs = Coverage.pairs(b, a, 1, .1);
+            assertEquals(2, pairs.size());
+            for (Coverage.Pair pair : pairs)
+                assertEquals(pair.name.equals("new left") ? -80 : -40, pair.before, 0);
+        }
+    }
+
+    @Test public void equidistantPositionsCannotBeArbitrarilyPaired() {
+        List<Coverage.Mark> sides = Arrays.asList(new Coverage.Mark("left", .4, .5, -80),
+                new Coverage.Mark("right", .6, .5, -40));
+        List<Coverage.Mark> middle = Arrays.asList(new Coverage.Mark("middle", .5, .5, -60));
+        for (List<Coverage.Mark> order : permutations(sides)) {
+            assertTrue(Coverage.pairs(order, middle, 1, .15).isEmpty());
+            assertTrue(Coverage.pairs(middle, order, 1, .15).isEmpty());
+        }
+        // Floating point rounding must not make a near-tie depend on which candidate was visited first.
+        List<Coverage.Mark> almostSame = Arrays.asList(new Coverage.Mark("a", .4, .5, -80),
+                new Coverage.Mark("b", .4 + .5e-9, .5, -40), new Coverage.Mark("c", .4 + 1.1e-9, .5, -60));
+        for (List<Coverage.Mark> order : permutations(almostSame))
+            assertTrue(Coverage.pairs(order, middle, 1, .15).isEmpty());
+    }
+
+    @Test public void unknownPositionsCanMatchByUniqueNameButMalformedMarksCannot() {
+        List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("desk", .2, .2, -80));
+        assertEquals(1, Coverage.pairs(before,
+                Arrays.asList(new Coverage.Mark("desk", -1, -1, -60)), 1, .05).size());
+        for (Coverage.Mark bad : Arrays.asList(new Coverage.Mark("desk", Double.NaN, .2, -60),
+                new Coverage.Mark("desk", -1, .2, -60), new Coverage.Mark("desk", 1.2, .2, -60),
+                new Coverage.Mark("desk", .2, .2, Double.NaN)))
+            assertTrue(Coverage.pairs(before, Arrays.asList(bad), 1, .05).isEmpty());
+    }
+
+    private static List<List<Coverage.Mark>> permutations(List<Coverage.Mark> marks) {
+        List<List<Coverage.Mark>> out = new ArrayList<>();
+        permutations(new ArrayList<>(marks), 0, out);
+        return out;
+    }
+
+    private static void permutations(List<Coverage.Mark> marks, int index, List<List<Coverage.Mark>> out) {
+        if (index == marks.size()) { out.add(new ArrayList<>(marks)); return; }
+        for (int i = index; i < marks.size(); i++) {
+            java.util.Collections.swap(marks, index, i);
+            permutations(marks, index + 1, out);
+            java.util.Collections.swap(marks, index, i);
+        }
+    }
+
     @Test public void repeatedNameAtDifferentPositionIsNotTheSameSpot() {
         List<Coverage.Mark> before = Arrays.asList(new Coverage.Mark("point 1", 0.1, 0.1, -80));
         List<Coverage.Mark> after = Arrays.asList(new Coverage.Mark("point 1", 0.9, 0.9, -40));

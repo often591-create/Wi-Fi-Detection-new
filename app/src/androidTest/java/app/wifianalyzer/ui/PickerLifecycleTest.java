@@ -18,6 +18,8 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -40,6 +42,93 @@ public class PickerLifecycleTest {
         File file = new File(directory, UUID.randomUUID() + ".export");
         Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
         return file;
+    }
+
+    @SuppressWarnings("unchecked")
+    private SparseArray<Bundle> pending(BaseActivity activity) {
+        try {
+            java.lang.reflect.Field field = BaseActivity.class.getDeclaredField("documents");
+            field.setAccessible(true);
+            return (SparseArray<Bundle>) field.get(activity);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    @Test public void preparingExportSurvivesRecreationAndOpensOnePicker() throws Exception {
+        String body = "prepared across rotation\n訊號,-51\n";
+        CountDownLatch entered = new CountDownLatch(1), finish = new CountDownLatch(1);
+        File destination = new File(context.getCacheDir(), "prepare-recreation.csv");
+        destination.delete();
+        Instrumentation.ActivityMonitor monitor = blockPicker();
+        try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(SettingsActivity.class)) {
+            scenario.onActivity(a -> DocumentExport.prepare(a, "text/csv", "prepare.csv",
+                    app.wifianalyzer.R.string.export_csv, uri -> {
+                        Files.write(new File(uri.getPath()).toPath(), body.getBytes(StandardCharsets.UTF_8));
+                        entered.countDown();
+                        return finish.await(10, TimeUnit.SECONDS);
+                    }));
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            scenario.onActivity(a -> {
+                Bundle state = a.exports().save();
+                assertEquals(1, state.<Bundle>getParcelableArrayList("jobs").size());
+                assertEquals(0, pending(a).size());
+            });
+            scenario.recreate();
+            finish.countDown();
+            long deadline = SystemClock.elapsedRealtime() + 5000;
+            while (monitor.getHits() == 0 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            assertEquals(1, monitor.getHits());
+            int[] code = new int[1];
+            File[] staged = new File[1];
+            scenario.onActivity(a -> {
+                assertEquals(1, pending(a).size());
+                code[0] = pending(a).keyAt(0);
+                staged[0] = new File(new File(context.getFilesDir(), "pending-exports"),
+                        pending(a).valueAt(0).getString("file"));
+                assertTrue(staged[0].isFile());
+                a.onActivityResult(code[0], Activity.RESULT_OK, new Intent().setData(Uri.fromFile(destination)));
+            });
+            deadline = SystemClock.elapsedRealtime() + 5000;
+            while ((!destination.isFile() || staged[0].exists()) && SystemClock.elapsedRealtime() < deadline)
+                SystemClock.sleep(25);
+            assertEquals(body, new String(Files.readAllBytes(destination.toPath()), StandardCharsets.UTF_8));
+            assertFalse(staged[0].exists());
+            assertEquals(1, monitor.getHits());
+        } finally {
+            finish.countDown();
+            instrumentation.removeMonitor(monitor);
+            destination.delete();
+        }
+    }
+
+    @Test public void leavingDuringPreparationCleansFilesAndDoesNotOpenPicker() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1), finish = new CountDownLatch(1), written = new CountDownLatch(1);
+        File[] part = new File[1];
+        Instrumentation.ActivityMonitor monitor = blockPicker();
+        try {
+            try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(SettingsActivity.class)) {
+                scenario.onActivity(a -> DocumentExport.prepare(a, "text/plain", "cancel.txt",
+                        app.wifianalyzer.R.string.saved, uri -> {
+                            part[0] = new File(uri.getPath());
+                            entered.countDown();
+                            boolean released = finish.await(10, TimeUnit.SECONDS);
+                            Files.write(part[0].toPath(), "discarded".getBytes(StandardCharsets.UTF_8));
+                            written.countDown();
+                            return released;
+                        }));
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+            }
+            finish.countDown();
+            assertTrue(written.await(5, TimeUnit.SECONDS));
+            long deadline = SystemClock.elapsedRealtime() + 5000;
+            while (part[0].exists() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            assertFalse(part[0].exists());
+            File staged = new File(part[0].getPath().substring(0, part[0].getPath().length() - 5));
+            assertFalse(staged.exists());
+            assertEquals(0, monitor.getHits());
+        } finally {
+            finish.countDown();
+            instrumentation.removeMonitor(monitor);
+        }
     }
 
     private int request(SettingsActivity activity, File file) {

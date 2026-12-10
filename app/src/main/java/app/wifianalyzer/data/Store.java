@@ -67,6 +67,7 @@ public final class Store {
     private static SQLiteDatabase r(Context c) { return Db.get(c).getReadableDatabase(); }
 
     private static final Set<Long> RECORDINGS = new HashSet<>();
+    private static boolean observing;
     public enum DeleteResult { DELETED, ACTIVE, NOT_FOUND }
 
     /** Creation and deletion use the same lock, so no live session can be deleted between these steps. */
@@ -78,6 +79,17 @@ public final class Store {
     }
 
     public static synchronized boolean hasRecording() { return !RECORDINGS.isEmpty(); }
+
+    /** Uses the replacement lock so an observation cannot begin halfway through a restore. */
+    public static synchronized boolean beginObservation() {
+        if (observing) return false;
+        observing = true;
+        return true;
+    }
+
+    public static synchronized boolean hasObservation() { return observing; }
+
+    public static synchronized void endObservation() { observing = false; }
 
     /** Release the deletion guard only after all queued sample writes have finished. */
     public static synchronized void endRecording(Context c, long id) {
@@ -134,6 +146,15 @@ public final class Store {
         return w(c).insert("sessions", null, v);
     }
 
+    /** Recovery journal retries must not duplicate a result committed before a process interruption. */
+    public static synchronized long addObservationOnce(Context c, long started, long ended, String summary) {
+        try (Cursor k = r(c).rawQuery("SELECT id FROM sessions WHERE kind=? AND started=? AND ended=? AND summary=? LIMIT 1",
+                new String[]{OBSERVE, String.valueOf(started), String.valueOf(ended), summary})) {
+            if (k.moveToFirst()) return k.getLong(0);
+        }
+        return addSession(c, OBSERVE, started, ended, null, summary);
+    }
+
     public static synchronized void endSession(Context c, long id, String summary) {
         ContentValues v = new ContentValues();
         v.put("ended", System.currentTimeMillis());
@@ -147,10 +168,22 @@ public final class Store {
         w(c).update("sessions", v, "id=?", new String[]{String.valueOf(id)});
     }
 
-    public static synchronized DeleteResult deleteSession(Context c, long id) {
-        if (RECORDINGS.contains(id)) return DeleteResult.ACTIVE;
-        return w(c).delete("sessions", "id=?", new String[]{String.valueOf(id)}) > 0
-                ? DeleteResult.DELETED : DeleteResult.NOT_FOUND;
+    public static DeleteResult deleteSession(Context c, long id) {
+        // Initialize before Store.class: journal saving takes PendingObservation then Store.
+        PendingObservation.get(c);
+        synchronized (Store.class) {
+            if (RECORDINGS.contains(id)) return DeleteResult.ACTIVE;
+            PendingObservation.Result pending = PendingObservation.get(c); // Already loaded; lock-free.
+            if (pending != null) try (Cursor k = r(c).rawQuery(
+                    "SELECT 1 FROM sessions WHERE id=? AND kind=? AND started=? AND ended=? AND summary=?",
+                    new String[]{String.valueOf(id), OBSERVE, String.valueOf(pending.started),
+                            String.valueOf(pending.ended), pending.summary})) {
+                // A failed journal cleanup must not resurrect a record the user just deleted.
+                if (k.moveToFirst()) return DeleteResult.ACTIVE;
+            }
+            return w(c).delete("sessions", "id=?", new String[]{String.valueOf(id)}) > 0
+                    ? DeleteResult.DELETED : DeleteResult.NOT_FOUND;
+        }
     }
 
     private static Session session(Cursor k) {
@@ -298,7 +331,7 @@ public final class Store {
 
     // ---------- background monitor ----------
 
-    public static synchronized void addMonitor(Context c, MonitorRow m) {
+    public static synchronized boolean addMonitor(Context c, MonitorRow m) {
         ContentValues v = new ContentValues();
         v.put("t", m.t);
         v.put("rssi", m.rssi);
@@ -308,7 +341,7 @@ public final class Store {
         v.put("loss", m.loss);
         v.put("bad", m.bad ? 1 : 0);
         v.put("bssid", m.bssid);
-        w(c).insert("monitor", null, v);
+        return w(c).insert("monitor", null, v) >= 0;
     }
 
     public static synchronized List<MonitorRow> monitor(Context c, long since) {
@@ -331,14 +364,14 @@ public final class Store {
         return out;
     }
 
-    public static synchronized void addAlert(Context c, String code, int score, String args, String text) {
+    public static synchronized boolean addAlert(Context c, String code, int score, String args, String text) {
         ContentValues v = new ContentValues();
         v.put("t", System.currentTimeMillis());
         v.put("code", code);
         v.put("score", score);
         v.put("args", args);
         v.put("text", text);
-        w(c).insert("alerts", null, v);
+        return w(c).insert("alerts", null, v) >= 0;
     }
 
     public static synchronized long addAlertAt(Context c, long t, String code, String text) {

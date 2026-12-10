@@ -76,6 +76,12 @@ public final class CellReader {
 
     private static Integer v(int x) { return x == Integer.MAX_VALUE || x == Integer.MIN_VALUE ? null : x; }
 
+    /** Keep unavailable LTE measurements null in the snapshot, so neither the screen nor storage invents a value. */
+    static Double lteSinrDb(int raw, int sdkInt) {
+        double db = CellMath.sinrDb(raw, sdkInt);
+        return Double.isNaN(db) ? null : db;
+    }
+
     @SuppressLint("MissingPermission")
     private static TelephonyManager forSlot(Context c, int slot, Snapshot s) {
         TelephonyManager tm = (TelephonyManager) c.getSystemService(Context.TELEPHONY_SERVICE);
@@ -226,8 +232,7 @@ public final class CellReader {
                 }
                 s.rsrp = v(ss.getRsrp());
                 s.rsrq = v(ss.getRsrq());
-                Integer snr = v(ss.getRssnr());
-                if (snr != null) s.sinr = CellMath.sinrDb(snr);
+                s.sinr = lteSinrDb(ss.getRssnr(), Build.VERSION.SDK_INT);
                 if (Build.VERSION.SDK_INT >= 29) s.rssi = v(ss.getRssi());
                 if (channel != null) {
                     String[] b = CellMath.lte(channel);
@@ -314,8 +319,7 @@ public final class CellReader {
                 if (v(lte.getRsrp()) != null) {
                     s.rsrp = v(lte.getRsrp());
                     s.rsrq = v(lte.getRsrq());
-                    Integer snr = v(lte.getRssnr());
-                    if (snr != null) s.sinr = CellMath.sinrDb(snr);
+                    s.sinr = lteSinrDb(lte.getRssnr(), Build.VERSION.SDK_INT);
                     s.rssi = v(lte.getRssi());
                 }
             }

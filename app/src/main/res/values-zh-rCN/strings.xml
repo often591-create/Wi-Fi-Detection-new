@@ -452,9 +452,9 @@
     <string name="dl_cancelled">已取消，未完成的文件已删除</string>
     <string name="dl_timeout">已达系统每天 6 小时的背景下载上限，已暂停。打开 App 按「继续」即可续传。</string>
     <string name="dl_waiting">网络中断，等待恢复后自动续传…</string>
-    <string name="dl_gave_up">网络 30 分钟没有恢复，已暂停。可点「继续」</string>
+    <string name="dl_gave_up">30 分钟内仍无法恢复下载，已暂停。可点「继续」重试。</string>
     <string name="dl_need_space">保存空间不足，还需要 %1$s</string>
-    <string name="dl_hash_bad">文件验证失败：SHA-256 不符（实际 %1$s），文件可能损坏或被窜改</string>
+    <string name="dl_hash_bad">文件验证失败：SHA-256 不符（实际 %1$s）。请点「重新下载」，从头下载文件。</string>
     <string name="dl_hash_ok">，SHA-256 验证通过</string>
     <string name="dl_done">下载完成：%1$s（%2$s）</string>
     <string name="dl_paused">已暂停</string>

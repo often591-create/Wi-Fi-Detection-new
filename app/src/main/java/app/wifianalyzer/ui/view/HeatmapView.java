@@ -18,6 +18,9 @@ import java.util.List;
 public class HeatmapView extends View {
     public interface Tap { void at(double x, double y); }
 
+    static final int MAX_RENDER_SIDE = 2048;
+    static final int MAX_HEAT_ROWS = 320;
+
     private final RectF frame = new RectF();
     private final float d;
     private Bitmap plan, heat;
@@ -36,12 +39,12 @@ public class HeatmapView extends View {
         d = c.getResources().getDisplayMetrics().density;
     }
 
-    public void plan(Bitmap b) { plan = b; heat = null; requestLayout(); invalidate(); }
+    public void plan(Bitmap b) { plan = b; clearHeat(); requestLayout(); invalidate(); }
 
     public void points(List<Idw.Point> pts, List<String> names) {
         points = pts;
         labels = names;
-        heat = null;
+        clearHeat();
         // TalkBack cannot read a drawing; say what it holds.
         setContentDescription(getContext().getString(R.string.heat_desc, pts == null ? 0 : pts.size()));
         invalidate();
@@ -49,7 +52,7 @@ public class HeatmapView extends View {
 
     public void onTap(Tap t) { tap = t; }
 
-    public void scale(double metres) { widthM = metres; heat = null; invalidate(); }
+    public void scale(double metres) { widthM = metres; clearHeat(); invalidate(); }
 
     /** Weak zones and suggested spots to draw over the map; an empty list hides them. */
     public void zones(List<Coverage.Zone> z) { zones = z; invalidate(); }
@@ -68,13 +71,23 @@ public class HeatmapView extends View {
 
     @Override protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w);
-        int height = plan == null ? (int) (240 * d) : (int) (width * plan.getHeight() / (float) plan.getWidth());
-        setMeasuredDimension(width, Math.min(height, (int) (560 * d)));
+        double height = plan == null ? 240 * d : width * (double) plan.getHeight() / plan.getWidth();
+        setMeasuredDimension(width, Math.max(1, (int) Math.ceil(Math.min(height, 560 * d))));
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
+        clearHeat();
+    }
+
+    private void clearHeat() {
+        // A hardware display list may still refer to the previous frame until the next redraw.
         heat = null;
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        clearHeat();
+        super.onDetachedFromWindow();
     }
 
     private void fit() {
@@ -87,20 +100,27 @@ public class HeatmapView extends View {
 
     /** Heat layer at a coarse grid for a frame of the given size; null with fewer than two points. */
     static Bitmap heatLayer(List<Idw.Point> points, float width, float height, double widthM) {
-        if (points.size() < 2) return null;
-        int cols = 160, rows = Math.max(24, (int) (160 * height / Math.max(1, width)));
-        double aspect = width / Math.max(1, height);
+        if (points.size() < 2 || !Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) return null;
+        int cols = 160, rows = heatRows(width, height);
+        // A very thin fitted frame may be smaller than one pixel. Its real ratio still determines distance.
+        double aspect = width / (double) height;
         double[] g = Idw.grid(points, cols, rows, aspect, Coverage.reach(aspect, widthM));
         Bitmap b = Bitmap.createBitmap(cols, rows, Bitmap.Config.ARGB_8888);
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++) {
-                double v = g[r * cols + c];
-                b.setPixel(c, r, Double.isNaN(v) ? 0 : color(v, 110));
-            }
-        // Smooth it here: a PDF canvas embeds the bitmap as is and viewers scale it without filtering.
-        Bitmap smooth = Bitmap.createScaledBitmap(b, cols * 4, rows * 4, true);
-        if (smooth != b) b.recycle();
-        return smooth;
+        try {
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < cols; c++) {
+                    double v = g[r * cols + c];
+                    b.setPixel(c, r, Double.isNaN(v) ? 0 : color(v, 110));
+                }
+            // Smooth it here: a PDF canvas embeds the bitmap as is and viewers scale it without filtering.
+            return Bitmap.createScaledBitmap(b, cols * 4, rows * 4, true);
+        } finally {
+            b.recycle();
+        }
+    }
+
+    static int heatRows(float width, float height) {
+        return (int) Math.max(24, Math.min(MAX_HEAT_ROWS, 160.0 * height / width));
     }
 
     /** Draws plan, heat layer and labelled points into frame. Needs no View, so reports can use it off the UI thread. */
@@ -134,7 +154,7 @@ public class HeatmapView extends View {
             }
         }
         // Keep annotations out of the existing scale legend too.
-        if (widthM > 0) occupied.add(new RectF(frame.left + 6 * d, frame.bottom - 28 * d,
+        if (scaleLength(widthM) > 0) occupied.add(new RectF(frame.left + 6 * d, frame.bottom - 28 * d,
                 frame.left + (float) (scaleLength(widthM) / widthM * frame.width()) + 14 * d, frame.bottom - 5 * d));
         if (zones != null) for (int i = 0; i < zones.size(); i++)
             zoneTags(c, frame, zones.get(i), (char) ('A' + i), d, weakLabel, nodeLabel, occupied);
@@ -156,7 +176,7 @@ public class HeatmapView extends View {
             p.setColor(0xff000000);
             c.drawText(label, box.left + 2 * d, box.top + 2 * d - metrics.ascent, p);
         }
-        if (widthM > 0) scaleBar(c, frame, widthM, d);
+        if (scaleLength(widthM) > 0) scaleBar(c, frame, widthM, d);
     }
 
     private static void tag(Canvas c, Paint p, String s, RectF box, int fg, int bg, float d) {
@@ -244,10 +264,17 @@ public class HeatmapView extends View {
         return best;
     }
 
-    private static double scaleLength(double widthM) {
-        double target = widthM / 5, len = 1;
-        for (double step : new double[]{0.5, 1, 2, 5, 10, 20, 50, 100}) if (step <= target) len = step;
-        return len;
+    static double scaleLength(double widthM) {
+        if (!Double.isFinite(widthM) || widthM <= 0) return 0;
+        double target = widthM / 5;
+        if (target == 0) return 0;
+        double unit = Math.pow(10, Math.floor(Math.log10(target)));
+        double multiple = target / unit;
+        return (multiple >= 5 ? 5 : multiple >= 2 ? 2 : 1) * unit;
+    }
+
+    static String scaleText(double length) {
+        return java.math.BigDecimal.valueOf(length).stripTrailingZeros().toPlainString() + " m";
     }
 
     /** A 1-2-5 length of about a fifth of the plan, bottom left. */
@@ -263,7 +290,7 @@ public class HeatmapView extends View {
         c.drawLine(x, y - 4 * d, x, y + 3 * d, p);
         c.drawLine(x + px, y - 4 * d, x + px, y + 3 * d, p);
         p.setTextSize(10 * d);
-        String s = (len < 1 ? "0.5" : String.valueOf((int) len)) + " m";
+        String s = scaleText(len);
         c.drawText(s, x + px / 2 - p.measureText(s) / 2, y - 6 * d, p);
     }
 
@@ -297,14 +324,31 @@ public class HeatmapView extends View {
 
     @Override public boolean performClick() { return super.performClick(); }
 
-    /** Draws the plan with the heat layer, points, zones and scale into a bitmap of the given width (for the PDF report). */
+    /** Draws a report image within a bounded canvas; the plan frame keeps its original aspect ratio. */
     public static Bitmap render(Bitmap plan, List<Idw.Point> pts, List<String> names, int width, double widthM,
                                 List<Coverage.Zone> zones, String weakLabel, String nodeLabel) {
-        int height = plan == null ? width * 2 / 3 : width * plan.getHeight() / plan.getWidth();
-        Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        RectF frame = new RectF(0, 0, width, height);
-        paint(new Canvas(out), frame, plan, heatLayer(pts, width, height, widthM), pts, names, width / 360f, widthM, zones,
-                weakLabel, nodeLabel);
-        return out;
+        int pw = plan == null ? 3 : plan.getWidth(), ph = plan == null ? 2 : plan.getHeight();
+        int[] size = renderSize(pw, ph, width);
+        Bitmap out = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
+        double scale = Math.min(size[0] / (double) pw, size[1] / (double) ph);
+        float fw = (float) (pw * scale), fh = (float) (ph * scale);
+        RectF frame = new RectF((size[0] - fw) / 2, (size[1] - fh) / 2, (size[0] + fw) / 2, (size[1] + fh) / 2);
+        Bitmap layer = null;
+        boolean drawn = false;
+        try {
+            layer = heatLayer(pts, frame.width(), frame.height(), widthM);
+            paint(new Canvas(out), frame, plan, layer, pts, names, size[0] / 360f, widthM, zones, weakLabel, nodeLabel);
+            drawn = true;
+            return out;
+        } finally {
+            if (layer != null) layer.recycle();
+            if (!drawn) out.recycle();
+        }
+    }
+
+    static int[] renderSize(int planWidth, int planHeight, int requestedWidth) {
+        int width = Math.max(1, Math.min(MAX_RENDER_SIDE, requestedWidth));
+        int height = (int) Math.max(1, Math.min(MAX_RENDER_SIDE, Math.ceil(width * (double) planHeight / planWidth)));
+        return new int[]{width, height};
     }
 }

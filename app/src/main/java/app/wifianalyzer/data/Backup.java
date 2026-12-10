@@ -107,7 +107,7 @@ public final class Backup {
         try {
             if (tmp.getUsableSpace() < MARGIN) throw new NoSpace();
             File db = extract(c, from, tmp);
-            if (db == null || !valid(db)) return false;
+            if (db == null || !valid(db) || !validSettings(new File(tmp, SETTINGS))) return false;
             install(c, tmp, db);
             return true;
         } finally {
@@ -187,8 +187,13 @@ public final class Backup {
                 stagedPlans.add(s);
                 copyFile(p, s);
             }
+            // Load the journal before taking Store.class: saving takes PendingObservation then Store.
+            // After loading, get() is a lock-free snapshot while the observation guard serializes starts.
+            PendingObservation.get(c);
             synchronized (Store.class) {
                 if (Store.hasRecording()) throw new IOException("recording is still being saved");
+                if (Store.hasObservation() || PendingObservation.get(c) != null)
+                    throw new IOException("an analysis is running or waiting to be saved");
                 synchronized (Db.class) {
                     Db.reset();
                     if (target.exists()) copyFile(target, undo);
@@ -242,7 +247,7 @@ public final class Backup {
         }
     }
 
-    /** Report details and mode as JSON; values are strings, booleans or numbers. */
+    /** Report details as strings and mode as a boolean. */
     private static String settings(Context c) {
         org.json.JSONObject o = new org.json.JSONObject();
         java.util.Map<String, ?> all = Prefs.get(c).getAll();
@@ -262,14 +267,31 @@ public final class Backup {
             android.content.SharedPreferences.Editor e = Prefs.get(c).edit();
             for (String k : Prefs.PORTABLE) {
                 Object v = o.opt(k);
-                if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
-                else if (v instanceof Integer) e.putInt(k, (Integer) v);
-                else if (v instanceof Number) e.putFloat(k, ((Number) v).floatValue());
-                else if (v instanceof String) e.putString(k, (String) v);
+                if ("pro".equals(k)) {
+                    if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
+                } else if (v instanceof String) e.putString(k, (String) v);
             }
             e.apply();
         } catch (IOException | org.json.JSONException | RuntimeException ignored) {
             // Settings are a convenience; the data itself is already restored.
+        }
+    }
+
+    /** Malformed imported values must not change a boolean preference into a string and break startup. */
+    private static boolean validSettings(File f) {
+        if (!f.exists()) return true; // Older backups may not contain report preferences.
+        try (InputStream in = new FileInputStream(f)) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            copy(in, b);
+            org.json.JSONObject o = new org.json.JSONObject(b.toString("UTF-8"));
+            for (String k : Prefs.PORTABLE) {
+                Object v = o.opt(k);
+                if (v == null || v == org.json.JSONObject.NULL) continue;
+                if ("pro".equals(k) ? !(v instanceof Boolean) : !(v instanceof String)) return false;
+            }
+            return true;
+        } catch (IOException | org.json.JSONException | RuntimeException e) {
+            return false;
         }
     }
 

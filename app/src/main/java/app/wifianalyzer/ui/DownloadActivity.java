@@ -159,7 +159,8 @@ public class DownloadActivity extends BaseActivity {
         for (int i = 0; i < threads.getChildCount(); i++) threads.getChildAt(i).setEnabled(!running && !probing);
         metered.setEnabled(!running && !probing);
         start.setEnabled(!probing);
-        start.setText(running ? R.string.dl_pause : kept ? R.string.dl_resume : R.string.dl_start);
+        start.setText(running ? R.string.dl_pause : kept
+                ? s.getBoolean("restart", false) ? R.string.dl_restart : R.string.dl_resume : R.string.dl_start);
         cancel.setVisibility(probing || running || kept ? View.VISIBLE : View.GONE);
         cancel.setText(probing ? R.string.cancel : R.string.dl_cancel);
         int p = DownloadService.percent;
@@ -254,6 +255,7 @@ public class DownloadActivity extends BaseActivity {
                     request.putString("name", info.name);
                     request.putLong("size", info.size);
                     request.putString("tag", info.tag);
+                    request.putString("resource", info.resource);
                     request.putString("sha256", sha);
                     request.putInt("threads", chosenThreads());
                     request.putBoolean("metered", metered.isChecked());
@@ -278,6 +280,7 @@ public class DownloadActivity extends BaseActivity {
                 .putString("name", request.getString("name", ""))
                 .putLong("size", request.getLong("size", -1))
                 .putString("tag", request.getString("tag", ""))
+                .putString("resource", request.getString("resource", ""))
                 .putString("sha256", request.getString("sha256", ""))
                 .putInt("threads", request.getInt("threads", 8))
                 .putBoolean("metered", request.getBoolean("metered"))

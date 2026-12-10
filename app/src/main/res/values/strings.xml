@@ -452,9 +452,9 @@
     <string name="dl_cancelled">Cancelled; the partial file was deleted</string>
     <string name="dl_timeout">Reached the system limit of 6 hours of background downloading per day; paused. Open the app and tap Resume to continue.</string>
     <string name="dl_waiting">Network lost; will resume when it comes back…</string>
-    <string name="dl_gave_up">The network did not come back in 30 minutes; paused. Tap Resume</string>
+    <string name="dl_gave_up">The download could not recover within 30 minutes; paused. Tap Resume to try again.</string>
     <string name="dl_need_space">Not enough storage; %1$s more needed</string>
-    <string name="dl_hash_bad">Verification failed: SHA-256 does not match (got %1$s); the file may be damaged or altered</string>
+    <string name="dl_hash_bad">Verification failed: SHA-256 does not match (got %1$s). Tap Download again to restart from the beginning.</string>
     <string name="dl_hash_ok">", SHA-256 verified"</string>
     <string name="dl_done">Download finished: %1$s (%2$s)</string>
     <string name="dl_paused">Paused</string>

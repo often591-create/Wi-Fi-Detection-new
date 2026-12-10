@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dl_restart">重新下載</string>
+    <string name="csv_text_note">CSV 中看似公式的名稱會加上「text: 」前綴，避免試算表執行；原始紀錄保留。</string>
+    <string name="result_not_saved">有一筆結果未能儲存到歷史記錄。請檢查可用空間，並在離開此頁前保留結果副本。</string>
+    <string name="observe_retry_save">重試儲存結果</string>
+    <string name="observe_saving">正在儲存分析…</string>
+    <string name="observe_save_failed">分析結果的儲存尚未完成。請釋放儲存空間後重試；下方結果仍可查看。</string>
+    <string name="observe_save_failed_memory">分析結果的儲存尚未完成，供復原的副本目前只保留在這次執行的 App 中。請釋放儲存空間，並在關閉 App 前重試儲存；也可先分享下方結果。</string>
+    <string name="observe_load_failed">無法讀取已儲存的分析。請檢查可用空間，再重新開啟此頁重試。</string>
+    <string name="monitor_save_failed">監測記錄未能儲存，請檢查可用空間。</string>
+    <string name="restore_stop_observe">請先結束目前的分析，並儲存尚未保存的結果，再還原備份。</string>
+</resources>

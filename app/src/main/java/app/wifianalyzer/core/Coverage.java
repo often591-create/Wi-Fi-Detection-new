@@ -14,7 +14,7 @@ import java.util.List;
 public final class Coverage {
     private Coverage() { }
 
-    /** Good enough for video calls; the report's pass mark. */
+    /** Signal coverage planning target; not a guarantee of application performance. */
     public static final int TARGET = -67;
     /** A cell counts as "near a strong signal" at or above this. */
     public static final int STRONG = -55;
@@ -235,39 +235,88 @@ public final class Coverage {
     }
 
     /**
-     * Pairs points of two surveys: same name first, then the nearest unmatched point within
-     * {@code near} (plan heights). The after-survey's name is kept.
+     * Reserves every reliable same-name pair before considering positions. Remaining marks must be
+     * each other's unique nearest neighbour within {@code near} (plan heights); equidistant choices
+     * are left unmatched. Pair selection is independent of list order; output follows the after list.
      */
     public static List<Pair> pairs(List<Mark> before, List<Mark> after, double aspect, double near) {
         List<Pair> out = new ArrayList<>();
         boolean[] used = new boolean[before.size()];
-        for (Mark a : after) {
-            int hit = -1;
+        int[] matches = new int[after.size()];
+        java.util.Arrays.fill(matches, -1);
+        boolean geometry = Double.isFinite(aspect) && aspect > 0 && Double.isFinite(near) && near >= 0;
+        for (int aIndex = 0; aIndex < after.size(); aIndex++) {
+            Mark a = after.get(aIndex);
+            if (!usable(a)) continue;
             // Reused/default labels are not a location identity. When both positions exist,
             // even an identical name must agree with the measured location.
             if (uniqueName(before, a.name) && uniqueName(after, a.name))
                 for (int i = 0; i < before.size(); i++) {
                     Mark b = before.get(i);
-                    if (!used[i] && a.name.trim().equals(b.name.trim())
-                            && (!placed(a) || !placed(b) || distance(a, b, aspect) <= near)) { hit = i; break; }
+                    if (usable(b) && !used[i] && a.name.trim().equals(b.name.trim())
+                            && (!placed(a) || !placed(b) || geometry && distance(a, b, aspect) <= near)) {
+                        matches[aIndex] = i;
+                        used[i] = true;
+                        break;
+                    }
                 }
-            if (hit < 0 && a.x >= 0) {
-                double best = near;
-                for (int i = 0; i < before.size(); i++) {
-                    Mark b = before.get(i);
-                    if (used[i] || b.x < 0) continue;
-                    double dx = (a.x - b.x) * aspect, dy = a.y - b.y, d = Math.sqrt(dx * dx + dy * dy);
-                    if (d <= best) { best = d; hit = i; }
+        }
+        // Determine a whole round before consuming any candidate. Otherwise earlier rows can
+        // steal a closer match and change the conclusion merely because the survey was walked backwards.
+        if (geometry) {
+            boolean changed;
+            do {
+                boolean[] matched = new boolean[after.size()];
+                for (int i = 0; i < matched.length; i++) matched[i] = matches[i] >= 0;
+                int[] nearestBefore = nearest(after, before, matched, used, aspect, near);
+                int[] nearestAfter = nearest(before, after, used, matched, aspect, near);
+                changed = false;
+                for (int aIndex = 0; aIndex < after.size(); aIndex++) {
+                    int bIndex = nearestBefore[aIndex];
+                    if (bIndex >= 0 && nearestAfter[bIndex] == aIndex) {
+                        matches[aIndex] = bIndex;
+                        used[bIndex] = true;
+                        changed = true;
+                    }
                 }
-            }
-            if (hit < 0) continue;
-            used[hit] = true;
-            out.add(new Pair(a.name, before.get(hit).value, a.value));
+            } while (changed);
+        }
+        for (int i = 0; i < after.size(); i++) {
+            if (matches[i] < 0) continue;
+            Mark a = after.get(i);
+            out.add(new Pair(a.name, before.get(matches[i]).value, a.value));
         }
         return out;
     }
 
-    private static boolean placed(Mark m) { return m.x >= 0 && m.y >= 0; }
+    private static int[] nearest(List<Mark> from, List<Mark> to, boolean[] fromUsed, boolean[] toUsed,
+                                 double aspect, double near) {
+        int[] result = new int[from.size()];
+        java.util.Arrays.fill(result, -1);
+        for (int i = 0; i < from.size(); i++) {
+            Mark a = from.get(i);
+            if (fromUsed[i] || !usable(a) || !placed(a)) continue;
+            double best = Double.POSITIVE_INFINITY, second = Double.POSITIVE_INFINITY;
+            for (int j = 0; j < to.size(); j++) {
+                Mark b = to.get(j);
+                if (toUsed[j] || !usable(b) || !placed(b)) continue;
+                double d = distance(a, b, aspect);
+                if (d > near) continue;
+                if (d < best) { second = best; best = d; result[i] = j; }
+                else second = Math.min(second, d);
+            }
+            if (second - best <= 1e-9) result[i] = -1;
+        }
+        return result;
+    }
+
+    private static boolean placed(Mark m) {
+        return Double.isFinite(m.x) && Double.isFinite(m.y) && m.x >= 0 && m.x <= 1 && m.y >= 0 && m.y <= 1;
+    }
+    private static boolean usable(Mark m) {
+        return Double.isFinite(m.value) && (placed(m)
+                || Double.isFinite(m.x) && Double.isFinite(m.y) && m.x < 0 && m.y < 0);
+    }
     private static double distance(Mark a, Mark b, double aspect) {
         return Math.hypot((a.x - b.x) * aspect, a.y - b.y);
     }

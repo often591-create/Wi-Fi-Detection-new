@@ -16,6 +16,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.system.Os;
 import android.system.StructStatVfs;
@@ -57,6 +58,7 @@ public class DownloadService extends Service {
     private volatile boolean pauseWanted, cancelWanted;
     private final Object networkLock = new Object();
     private long lastBytes, lastTime, total;
+    private long attemptReceived;
     private double speed;
 
     public static SharedPreferences state(Context c) { return c.getSharedPreferences("download", MODE_PRIVATE); }
@@ -127,13 +129,17 @@ public class DownloadService extends Service {
     private void loop() {
         String message;
         boolean ok;
+        Downloader.Recovery recovery = new Downloader.Recovery(WAIT_LIMIT);
         while (true) {
             String[] r = download();
             message = r[0];
             ok = "ok".equals(r[1]);
             if (!"network".equals(r[1]) || pauseWanted || cancelWanted) break;
-            if (!waitForNetwork()) {
-                message = getString(R.string.dl_gave_up);
+            // One recovery budget covers every failed attempt, including failures while a network
+            // is already available. Wall-clock changes must not extend the recovery window.
+            long retryUntil = recovery.afterFailure(SystemClock.elapsedRealtime(), attemptReceived);
+            if (!waitForNetwork(retryUntil)) {
+                message = getString(pauseWanted || cancelWanted ? R.string.dl_paused : R.string.dl_gave_up);
                 break;
             }
         }
@@ -159,7 +165,8 @@ public class DownloadService extends Service {
     }
 
     /** Waits for a usable network; false after the limit or when the user pauses/cancels. */
-    private boolean waitForNetwork() {
+    private boolean waitForNetwork(long until) {
+        if (SystemClock.elapsedRealtime() >= until || pauseWanted || cancelWanted) return false;
         waiting = true;
         status = getString(R.string.dl_waiting);
         Notify.manager(this).notify(Notify.ID_DOWNLOAD, progress(status, percent));
@@ -172,12 +179,11 @@ public class DownloadService extends Service {
                 synchronized (networkLock) { networkLock.notifyAll(); }
             }
         };
-        long until = System.currentTimeMillis() + WAIT_LIMIT;
         try {
             cm.registerNetworkCallback(b.build(), cb);
             synchronized (networkLock) {
-                while (!pauseWanted && !cancelWanted && System.currentTimeMillis() < until && !usable(metered))
-                    networkLock.wait(5000);
+                while (!pauseWanted && !cancelWanted && SystemClock.elapsedRealtime() < until && !usable(metered))
+                    networkLock.wait(Math.min(5000, Math.max(1, until - SystemClock.elapsedRealtime())));
             }
         } catch (InterruptedException | RuntimeException ignored) {
         } finally {
@@ -185,9 +191,9 @@ public class DownloadService extends Service {
             waiting = false;
         }
         // Give the new network a moment to settle before reconnecting.
-        for (int i = 0; i < 10 && !pauseWanted && !cancelWanted; i++)
+        for (int i = 0; i < 10 && !pauseWanted && !cancelWanted && SystemClock.elapsedRealtime() < until; i++)
             try { Thread.sleep(200); } catch (InterruptedException ignored) { break; }
-        return !pauseWanted && !cancelWanted && usable(metered);
+        return !pauseWanted && !cancelWanted && SystemClock.elapsedRealtime() < until && usable(metered);
     }
 
     private boolean usable(boolean metered) {
@@ -211,12 +217,24 @@ public class DownloadService extends Service {
             wake.acquire(12 * 3_600_000L);
             wifi.acquire();
             Downloader.Opener opener = opener(this, s.getBoolean("metered", false));
-            Downloader.Info info = Downloader.probe(opener, s.getString("url", ""), cancellation);
-            long[] progress = parse(s.getString("progress", ""));
+            Downloader.Info info;
+            try {
+                info = Downloader.probe(opener, s.getString("url", ""), cancellation);
+            } catch (Downloader.Fatal e) {
+                throw e;
+            } catch (IOException e) {
+                if (pauseWanted || cancelWanted || cancellation.isStopped())
+                    return new String[]{getString(R.string.dl_paused), "paused"};
+                String text = String.valueOf(e.getMessage()).contains("unmetered") ? getString(R.string.dl_no_wifi)
+                        : getString(R.string.dl_failed, e.getClass().getSimpleName());
+                return new String[]{text, "network"};
+            }
+            long[] progress = s.getBoolean("restart", false) ? null : parse(s.getString("progress", ""));
             String oldTag = s.getString("tag", "");
             if (progress != null) {
                 boolean hasHash = !s.getString("sha256", "").trim().isEmpty();
-                Downloader.Resume r = Downloader.resume(s.getLong("size", -1), info.size, oldTag, info.tag, hasHash);
+                Downloader.Resume r = Downloader.resume(s.getLong("size", -1), info.size, oldTag, info.tag,
+                        s.getString("resource", ""), info.resource, hasHash);
                 if (r == Downloader.Resume.CHANGED) throw new Downloader.Fatal(Downloader.CHANGED);
                 // Nothing proves the saved bytes belong to the file offered now: start over rather than risk a mixed file.
                 if (r == Downloader.Resume.RESTART) progress = null;
@@ -228,12 +246,16 @@ public class DownloadService extends Service {
             final Downloader d = new Downloader(opener, info, out, progress, cancellation,
                     !s.getString("sha256", "").trim().isEmpty());
             long have = d.received.get();
+            attemptReceived = have;
             if (have == 0) out.truncate(0);
             total = info.size;
             StructStatVfs fs = Os.fstatvfs(file.getFileDescriptor());
             if (total > 0 && fs.f_bavail * fs.f_frsize < total - have + (100L << 20))
                 return new String[]{getString(R.string.dl_need_space, Fmt.size(total - have)), "failed"};
-            s.edit().putLong("size", info.size).putString("tag", info.tag).apply();
+            // Keep the accepted progress and its identity in one checkpoint. In particular, never
+            // pair a new validator/resource with stale progress after a restart or an app upgrade.
+            s.edit().putLong("size", info.size).putString("tag", info.tag).putString("resource", info.resource)
+                    .putString("progress", snapshot(d)).putBoolean("restart", false).apply();
             job = d;
             if (pauseWanted || cancelWanted) d.stop();
             lastBytes = have;
@@ -245,6 +267,7 @@ public class DownloadService extends Service {
             String error;
             try { error = d.run(s.getInt("threads", 8)); }
             finally {
+                attemptReceived = d.received.get();
                 job = null;
                 reports.shutdown();
                 // Finish any older checkpoint before the final force/save or closing its file.
@@ -258,7 +281,7 @@ public class DownloadService extends Service {
                 if (info.size >= 0) out.truncate(info.size);
                 out.force(true);
                 if (out.size() != d.received.get()) {
-                    s.edit().remove("progress").apply();
+                    invalidateProgress(s);
                     throw new Downloader.Fatal(Downloader.CANNOT_WRITE);
                 }
             } else if (info.ranges) {
@@ -274,7 +297,10 @@ public class DownloadService extends Service {
                     if (rd == null) throw new SecurityException();
                     try (FileChannel in = new ParcelFileDescriptor.AutoCloseInputStream(rd).getChannel()) {
                         String actual = Downloader.sha256(in, size, cancellation);
-                        if (!actual.equals(expected)) return new String[]{getString(R.string.dl_hash_bad, actual), "failed"};
+                        if (!actual.equals(expected)) {
+                            invalidateProgress(s);
+                            return new String[]{getString(R.string.dl_hash_bad, actual), "failed"};
+                        }
                         check = getString(R.string.dl_hash_ok);
                     }
                 }
@@ -290,8 +316,10 @@ public class DownloadService extends Service {
         } catch (Exception e) {
             if (pauseWanted || cancelWanted || cancellation.isStopped())
                 return new String[]{getString(R.string.dl_paused), "paused"};
-            if (String.valueOf(e.getMessage()).contains("unmetered")) return new String[]{getString(R.string.dl_no_wifi), "network"};
-            return new String[]{getString(R.string.dl_failed, e.getClass().getSimpleName()), "network"};
+            // Only the probe and Downloader's exhausted network retries enter automatic recovery.
+            // A deleted/unwritable SAF document or a failed force/read cannot be fixed by waiting
+            // for connectivity, and must not repeatedly probe the server and reopen the same URI.
+            return new String[]{Texts.download(this, Downloader.CANNOT_WRITE), "failed"};
         } finally {
             job = null;
             channel = null;
@@ -330,6 +358,11 @@ public class DownloadService extends Service {
 
     private void save(Downloader d) {
         state(this).edit().putString("progress", snapshot(d)).apply();
+    }
+
+    static void invalidateProgress(SharedPreferences s) {
+        s.edit().remove("progress").putBoolean("restart", true).apply();
+        percent = -1;
     }
 
     private static String snapshot(Downloader d) {

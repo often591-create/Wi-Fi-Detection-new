@@ -71,6 +71,8 @@ public final class Downloader {
 
     public static final class Info {
         public String url, name, tag = "";
+        /** Final HTTP resource after redirects. A validator is only meaningful within this resource. */
+        public String resource = "";
         public long size = -1;
         public boolean ranges;
         /** The final address after redirects is plain http (an https link was downgraded, or was never secure). */
@@ -122,6 +124,7 @@ public final class Downloader {
             if (code != 200 && code != 206) throw new Fatal(STATUS + code);
             Info i = new Info();
             i.url = url;
+            i.resource = resource(c.getURL());
             i.insecure = "http".equalsIgnoreCase(c.getURL().getProtocol());
             String type = String.valueOf(c.getContentType());
             if (type.startsWith("text/html")) throw new Fatal(WEB_PAGE);
@@ -154,6 +157,44 @@ public final class Downloader {
         boolean bothTagged = oldTag != null && newTag != null && !oldTag.isEmpty() && !newTag.isEmpty();
         if (bothTagged && !oldTag.equals(newTag)) return Resume.CHANGED;
         return hasSha256 || bothTagged && strongTag(oldTag) ? Resume.RESUME : Resume.RESTART;
+    }
+
+    /**
+     * Strong ETags do not identify bytes across different resources (RFC 9110 section 8.8.1).
+     * Older checkpoints did not save the final resource, so restart those unless a final expected
+     * SHA-256 can prove the complete file. The original user-entered URL is not a resource identity.
+     */
+    public static Resume resume(long oldSize, long newSize, String oldTag, String newTag,
+                                String oldResource, String newResource, boolean hasSha256) {
+        Resume result = resume(oldSize, newSize, oldTag, newTag, hasSha256);
+        if (result != Resume.RESUME || hasSha256) return result;
+        if (oldResource == null || oldResource.isEmpty() || newResource == null || newResource.isEmpty())
+            return Resume.RESTART;
+        return oldResource.equals(newResource) ? Resume.RESUME : Resume.CHANGED;
+    }
+
+    /** Fragments are not sent in HTTP requests; otherwise compare conservatively without DNS lookups. */
+    static String resource(URL url) {
+        String address = url.toExternalForm();
+        int fragment = address.indexOf('#');
+        return fragment < 0 ? address : address.substring(0, fragment);
+    }
+
+    /** A monotonic recovery budget shared by failed attempts; real new bytes start a new window. */
+    public static final class Recovery {
+        private final long limitMs;
+        private long until = -1, bestBytes = -1;
+
+        public Recovery(long limitMs) {
+            if (limitMs <= 0) throw new IllegalArgumentException("Recovery window must be positive");
+            this.limitMs = limitMs;
+        }
+
+        public long afterFailure(long nowMs, long received) {
+            if (until < 0 || received > bestBytes) until = nowMs + limitMs;
+            bestBytes = Math.max(bestBytes, received);
+            return until;
+        }
     }
 
     private static boolean strongTag(String tag) {
@@ -238,6 +279,8 @@ public final class Downloader {
     private final Info info;
     private final FileChannel out;
     private final boolean ranged;
+    private final boolean expectedSha256;
+    private final String resource;
     /** Bytes already written in each block; persist this to resume. */
     public final AtomicLongArray done;
     public final AtomicLong received = new AtomicLong();
@@ -262,6 +305,8 @@ public final class Downloader {
         this.info = info;
         this.out = out;
         this.cancellation = cancellation;
+        this.expectedSha256 = expectedSha256;
+        resource = info.resource == null || info.resource.isEmpty() ? resource(new URL(info.url)) : info.resource;
         // A restarted run can also retry internally. Without byte identity, use one complete response instead
         // of silently mixing blocks (or retries) from representations sharing a weak ETag.
         ranged = info.ranges && (validator(info.tag) || expectedSha256);
@@ -356,6 +401,9 @@ public final class Downloader {
             if (code >= 500 || code == 429) throw new IOException("server " + code);
             if (ranged && code == 200) throw new Fatal(CHANGED);
             if (code != (ranged ? 206 : 200)) throw new Fatal(STATUS + code);
+            // Recheck after every redirect chain. Rotating signed URLs may change the resource URI,
+            // but only an expected final SHA-256 can safely prove identity across those requests.
+            if (!expectedSha256 && !resource.equals(resource(c.getURL()))) throw new Fatal(CHANGED);
             long responseEnd = end;
             if (ranged) {
                 long[] r = range(c.getHeaderField("Content-Range"));
