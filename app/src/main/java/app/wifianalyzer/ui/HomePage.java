@@ -207,17 +207,25 @@ final class HomePage extends Page {
         f.addAll(Judge.phone(p));
         Collections.sort(f);
         boolean serious = !f.isEmpty() && f.get(0).serious();
-        int score = Judge.health(f);
-        ring.set(score, a.getString(serious ? R.string.ring_problem : f.isEmpty() ? R.string.ring_good : R.string.ring_ok));
+        // Nothing usable was measured (or the network changed mid-test): never show a healthy-looking score.
+        boolean noData = Judge.noData(f);
+        int score = noData ? -1 : Judge.health(f);
+        ring.set(score, a.getString(noData ? R.string.ring_no_data : serious ? R.string.ring_problem
+                : f.isEmpty() ? R.string.ring_good : R.string.ring_ok));
         results.removeAllViews();
-        String headline = serious ? a.getString(R.string.main_cause, Texts.title(a, f.get(0))) : a.getString(R.string.no_cause);
+        String headline = noData ? a.getString(R.string.no_data_headline)
+                : serious ? a.getString(R.string.main_cause, Texts.title(a, f.get(0))) : a.getString(R.string.no_cause);
         LinearLayout c = Ui.card(results, headline);
-        String lead = serious ? Texts.detail(a, f.get(0)) + "\n" + a.getString(R.string.advice_prefix) + Texts.advice(a, f.get(0))
+        Finding nd = null;
+        if (noData) for (Finding x : f) if (x.code == Finding.Code.NO_DATA) nd = x;
+        String lead = noData ? Texts.detail(a, nd) + "\n" + a.getString(R.string.advice_prefix) + Texts.advice(a, nd)
+                : serious ? Texts.detail(a, f.get(0)) + "\n" + a.getString(R.string.advice_prefix) + Texts.advice(a, f.get(0))
                 : a.getString(R.string.no_cause_hint);
         c.addView(Ui.body(a, lead));
         StringBuilder all = new StringBuilder(headline + "\n" + lead + "\n");
         for (int i = serious ? 1 : 0; i < f.size(); i++) {
             Finding x = f.get(i);
+            if (x == nd) continue;
             LinearLayout k = Ui.card(results, (x.network ? a.getString(R.string.prefix_network) : a.getString(R.string.prefix_phone))
                     + Texts.title(a, x));
             String body = Texts.detail(a, x) + "\n" + a.getString(R.string.advice_prefix) + Texts.advice(a, x);
@@ -246,7 +254,7 @@ final class HomePage extends Page {
             Ui.card(results, a.getString(R.string.diag_net_title)).addView(Ui.body(a, net));
             Ui.card(results, a.getString(R.string.diag_phone_title)).addView(Ui.body(a, phone));
         }
-        final String report = a.getString(R.string.score_line, score) + "\n" + all + "\n" + net + "\n\n" + phone;
+        final String report = (noData ? a.getString(R.string.score_none) : a.getString(R.string.score_line, score)) + "\n" + all + "\n" + net + "\n\n" + phone;
         final List<String> names = new ArrayList<>();
         String ssid = NetInfo.conn(a).ssid;
         if (!ssid.isEmpty()) names.add(ssid);

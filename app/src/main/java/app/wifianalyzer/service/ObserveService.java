@@ -91,6 +91,10 @@ public class ObserveService extends Service {
                 String gw = NetInfo.gateway(this);
                 s.wifi = gw != null;
                 if (s.wifi) {
+                    // ping follows the default network. If that is not this Wi-Fi (mobile data, a cable) or the phone
+                    // switches network during the sample, the figures describe another network: keep them out.
+                    final String route = NetInfo.route(this);
+                    final boolean offWifi = NetInfo.bypassed(this);
                     Judge.Net radio = new Judge.Net();
                     Probe.radio(this, radio);
                     s.rssi = radio.rssi;
@@ -106,6 +110,7 @@ public class ObserveService extends Service {
                         }
                     double[] e = NetTools.probe(target == null ? Prefs.targets(this).get(0) : target, 3);
                     if (e != null) { s.extLoss = e[0]; s.extMs = e[1]; }
+                    s.invalid = offWifi || !route.equals(NetInfo.route(this));
                 }
                 long now = SystemClock.elapsedRealtime(), bytes = received();
                 s.rx = Math.max(0, bytes - lastBytes) * 1000.0 / Math.max(1, now - lastTime);

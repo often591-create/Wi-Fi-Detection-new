@@ -133,6 +133,8 @@ public class MonitorService extends Service {
 
     private void schedule() {
         if (stopped) return;
+        // One pending check at a time: a check started by "screen on" must not leave a second chain running.
+        worker.removeCallbacks(check);
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
         PendingIntent p = PendingIntent.getService(this, 9, new Intent(this, MonitorService.class).setAction(CHECK),
@@ -172,6 +174,12 @@ public class MonitorService extends Service {
             Store.addMonitor(this, row);
             return;
         }
+        if (n.invalid) {
+            // The phone changed network during the check: the figures mix two networks, so record nothing.
+            gate.reset();
+            status = getString(R.string.monitor_switched, time);
+            return;
+        }
         List<Finding> f = Judge.network(n);
         Collections.sort(f);
         boolean bad = Judge.laggy(f);
@@ -195,7 +203,12 @@ public class MonitorService extends Service {
             if (Notify.allowed(this)) Notify.manager(this).notify(Notify.ID_ALERT, a);
             Store.addAlert(this, top.code.name(), top.score, Texts.args(top), null);
         }
-        if (now % 50 == 0) Store.prune(this, Prefs.keepDays(this));
+        // Old records are cleared at most once a day, not on a random check.
+        long pruned = Prefs.get(this).getLong("prunedAt", 0);
+        if (now - pruned > 24 * 3_600_000L || pruned > now) {
+            Store.prune(this, Prefs.keepDays(this));
+            Prefs.get(this).edit().putLong("prunedAt", now).apply();
+        }
     }
 
     private Notification ongoing(String text) {

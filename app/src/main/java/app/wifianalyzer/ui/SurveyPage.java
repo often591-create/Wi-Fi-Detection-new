@@ -99,8 +99,7 @@ final class SurveyPage extends Page {
             StringBuilder b = new StringBuilder();
             synchronized (RecordService.class) {
                 for (Roaming.Event e : RecordService.roams)
-                    b.append(a.getString(R.string.roam_line, Fmt.time(e.time), e.from, e.to, Fmt.one(e.gapMs / 1000.0),
-                            e.rssiBefore, e.rssiAfter)).append('\n');
+                    b.append(Texts.roam(a, e)).append('\n');
             }
             roams.setText(b.length() == 0 ? a.getString(R.string.no_roams) : a.getString(R.string.roams_title) + "\n" + b);
         } else {

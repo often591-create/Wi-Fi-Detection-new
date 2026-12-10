@@ -64,4 +64,29 @@ public class AnalyzerTest {
         v.add(1.0); v.add(9.0); v.add(3.0); v.add(5.0);
         assertEquals(4, Analyzer.median(v), 1e-9);
     }
+
+    @Test public void aSwitchWithoutACaughtDropIsNotAnOutage() {
+        List<Analyzer.Sample> l = run(8e6, 3, 5, 12, 20, 0, -50);
+        // Two samples 4 s apart on different access points, every sample connected: only a switch.
+        for (int i = 20; i < l.size(); i++) { l.get(i).bssid = "aa:bb:cc:dd:ee:02"; l.get(i).time += 2500; }
+        for (Finding x : Analyzer.findings(l)) assertTrue(x.code != Finding.Code.ROAMING_GAP);
+        Roaming r = new Roaming();
+        for (Analyzer.Sample s : l) r.offer(s.time, s.bssid, s.rssi);
+        assertEquals(1, r.events().size());
+        assertTrue(!r.events().get(0).sawOffline);
+        assertEquals(0, r.worstDownMs());
+    }
+
+    @Test public void samplesTakenWhileTheNetworkChangedAreLeftOut() {
+        List<Analyzer.Sample> l = run(8e6, 3, 5, 12, 20, 0, -50);
+        for (int i = 0; i < 30; i++) { l.get(i).invalid = true; l.get(i).extMs = 900; l.get(i).extLoss = 80; }
+        Analyzer.Summary s = new Analyzer.Summary(l);
+        assertEquals(30, s.unreliable);
+        assertEquals(10, s.online());
+        // The bad figures belong to another network and must not blame this one.
+        for (Finding x : Analyzer.findings(l)) assertTrue(x.code != Finding.Code.EXT_LOSS && x.code != Finding.Code.EXT_HIGH);
+        boolean said = false;
+        for (Finding x : Analyzer.findings(l)) if (x.code == Finding.Code.NO_DATA) said = true;
+        assertTrue(said);
+    }
 }

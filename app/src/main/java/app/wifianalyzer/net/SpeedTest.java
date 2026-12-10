@@ -77,6 +77,8 @@ public final class SpeedTest {
         final long duration = upload ? UP_MS : DOWN_MS;
         final long start = System.nanoTime();
         final AtomicBoolean done = new AtomicBoolean();
+        // Connections in use right now, so cancelling or finishing cuts blocked reads and writes at once.
+        final java.util.Set<HttpURLConnection> open = java.util.concurrent.ConcurrentHashMap.newKeySet();
         List<Thread> threads = new ArrayList<>();
         for (int i = 0; i < STREAMS; i++) {
             Thread t = new Thread(() -> {
@@ -86,6 +88,8 @@ public final class SpeedTest {
                     try {
                         URL u = new URL(server + (upload ? "/__up" : "/__down?bytes=50000000"));
                         c = (HttpURLConnection) (over == null ? u.openConnection() : over.openConnection(u));
+                        open.add(c);
+                        if (done.get() || cancel.get()) break;
                         c.setConnectTimeout(5000);
                         c.setReadTimeout(8000);
                         if (upload) {
@@ -109,7 +113,7 @@ public final class SpeedTest {
                     } catch (Exception e) {
                         try { Thread.sleep(300); } catch (InterruptedException x) { return; }
                     } finally {
-                        if (c != null) c.disconnect();
+                        if (c != null) { open.remove(c); c.disconnect(); }
                     }
                 }
             });
@@ -131,6 +135,7 @@ public final class SpeedTest {
             try { Thread.sleep(400); } catch (InterruptedException e) { break; }
         }
         done.set(true);
+        for (HttpURLConnection x : open) x.disconnect();
         long total = bytes.get();
         double secs = warmBytes < 0 ? (System.nanoTime() - start) / 1e9 : (System.nanoTime() - warmTime) / 1e9;
         double mbps = (total - Math.max(0, warmBytes)) * 8 / Math.max(0.1, secs) / 1e6;

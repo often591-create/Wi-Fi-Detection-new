@@ -97,6 +97,7 @@ public final class Probe {
         final String gw = found;
         out.wifi = gw != null;
         if (!out.wifi) return out;
+        final String routeBefore = NetInfo.route(c);
         if (!out.wired) radio(c, out);
         out.captive = NetInfo.captive(c, wifi);
         // When the cable or mobile data carries the default traffic, test with sockets bound to this network.
@@ -110,7 +111,8 @@ public final class Probe {
         List<String> targets = Prefs.targets(c);
         for (String t : targets) {
             double[] r = bind ? NetTools.tcpSeries(wifi, t, 443, 8) : NetTools.probe(t, count);
-            if (r == null || r[0] >= 100) continue;
+            out.extTargets++;
+            if (r == null || r[0] >= 100) { out.extSilent++; continue; }
             ext = Judge.better(ext, r);
             // One slow or lossy target is not proof: confirm with a second one.
             if (!Judge.poor(ext) || ++replies >= 2) break;
@@ -149,6 +151,8 @@ public final class Probe {
         if (out.gwLoss >= 10 || out.gwAvg >= 30 || out.gwJitter >= 30) out.gwTcp = routerTcp(wifi, gw);
         if (dns) dns(c, out, bind ? wifi : null);
         if (dns && !bind && out.internet) nat(out, gw);
+        // The phone may have moved to another network while the test ran (Wi-Fi to mobile data, another Wi-Fi).
+        out.invalid = !routeBefore.equals(NetInfo.route(c));
         return out;
     }
 

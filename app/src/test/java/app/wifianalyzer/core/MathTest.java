@@ -125,7 +125,22 @@ public class MathTest {
         r.offer(2000, null, -127);
         r.offer(5000, "aa:bb:cc:dd:ee:02", -50);
         assertEquals(1, r.events().size());
+        // gap = spacing between the last sample on the old AP and the first on the new one (an upper bound);
+        // down = the span in which samples were actually caught disconnected (a lower bound).
         assertEquals(5000, r.events().get(0).gapMs);
+        assertTrue(r.events().get(0).sawOffline);
+        assertEquals(0, r.events().get(0).downMs);   // a single disconnected sample proves no duration
+    }
+
+    @Test public void roamingOutageSpan() {
+        Roaming r = new Roaming();
+        r.offer(0, "aa:bb:cc:dd:ee:01", -60);
+        r.offer(1500, null, -127);
+        r.offer(3000, null, -127);
+        r.offer(4500, null, -127);
+        r.offer(6000, "aa:bb:cc:dd:ee:02", -50);
+        assertEquals(3000, r.events().get(0).downMs);
+        assertEquals(3000, r.worstDownMs());
     }
 
     @Test public void fmt() {

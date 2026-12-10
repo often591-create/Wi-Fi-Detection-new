@@ -39,6 +39,8 @@ public final class Texts {
             case CAPTIVE: return c.getString(R.string.f_captive);
             case BAND_HINT: return c.getString(R.string.f_band_hint);
             case DOUBLE_NAT: return c.getString(R.string.f_double_nat);
+            case NO_DATA: return c.getString(R.string.f_no_data);
+            case EXT_PARTIAL: return c.getString(R.string.f_ext_partial);
             case HOT: case HOT_TIME: return c.getString(R.string.f_hot);
             case LOW_MEMORY: return c.getString(R.string.f_low_memory);
             case LOW_STORAGE: return c.getString(R.string.f_low_storage);
@@ -101,6 +103,9 @@ public final class Texts {
             case SOURCE_LIMIT: return c.getString(R.string.d_source_limit, Fmt.rate(a));
             case NO_DOWNLOAD: return c.getString(R.string.d_no_download);
             case ROAMING_GAP: return c.getString(R.string.d_roaming_gap, n(a), Fmt.one(b));
+            case NO_DATA: return c.getString(a == 1 ? R.string.d_no_data_switch : a == 2 ? R.string.d_no_data_part : R.string.d_no_data,
+                    n(b), n(d));
+            case EXT_PARTIAL: return c.getString(R.string.d_ext_partial, n(a), n(b));
             default: return "";
         }
     }
@@ -133,6 +138,8 @@ public final class Texts {
             case SOURCE_LIMIT: return c.getString(R.string.a_source_limit);
             case NO_DOWNLOAD: return c.getString(R.string.a_no_download);
             case ROAMING_GAP: return c.getString(R.string.a_roaming_gap);
+            case NO_DATA: return c.getString(R.string.a_no_data);
+            case EXT_PARTIAL: return c.getString(R.string.a_ext_partial);
             default: return "";
         }
     }
@@ -191,6 +198,13 @@ public final class Texts {
             b.append('\n').append(c.getString(R.string.observe_signal, n(o.optDouble("rssiMin")), n(o.optDouble("rssiMax"))));
         if (o.optInt("roams") > 0) b.append('\n').append(c.getString(R.string.observe_roams, o.optInt("roams")));
         return b.toString();
+    }
+
+    /** One line per router switch. A disconnected sample is shown as a minimum outage; otherwise only the sample spacing is known. */
+    public static String roam(Context c, app.wifianalyzer.core.Roaming.Event e) {
+        return e.sawOffline
+                ? c.getString(R.string.roam_line_down, Fmt.time(e.time), e.from, e.to, Fmt.one(Math.max(e.downMs, 1000) / 1000.0), e.rssiBefore, e.rssiAfter)
+                : c.getString(R.string.roam_line_switch, Fmt.time(e.time), e.from, e.to, e.rssiBefore, e.rssiAfter);
     }
 
     public static String download(Context c, String code) {

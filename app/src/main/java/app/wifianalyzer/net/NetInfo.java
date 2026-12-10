@@ -143,6 +143,16 @@ public final class NetInfo {
         return k == null || !k.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
     }
 
+    /**
+     * A fingerprint of which network carries the default traffic, which one is the Wi-Fi and where its router is.
+     * Two different values around a test mean the phone switched network while it ran, so the figures are not
+     * about one network. Moving to another access point of the same Wi-Fi does not change it.
+     */
+    public static String route(Context c) {
+        Network a = cm(c).getActiveNetwork(), w = wifiNetwork(c);
+        return (a == null ? "-" : a.toString()) + "|" + (w == null ? "-" : w.toString()) + "|" + gateway(c);
+    }
+
     public static boolean metered(Context c) { return cm(c).isActiveNetworkMetered(); }
 
     public static final class Conn {
@@ -188,11 +198,17 @@ public final class NetInfo {
         }
     }
 
-    /** Network identity for the device list: the router address of this Wi-Fi. */
+    /** Network identity for the device list: name, router address and address range. */
     public static String networkKey(Context c) {
         Conn k = conn(c);
         Link l = link(c);
-        String gw = l == null || l.gateway == null ? "?" : l.gateway;
-        return (k.bssid.length() >= 8 ? k.bssid.substring(0, 8) : k.ssid) + "/" + gw;
+        return app.wifianalyzer.core.NetKey.of(k.ssid, k.bssid, l == null ? null : l.gateway, l == null ? null : l.ip);
+    }
+
+    /** The key older versions used; kept only to carry existing device lists over. */
+    public static String legacyNetworkKey(Context c) {
+        Conn k = conn(c);
+        Link l = link(c);
+        return app.wifianalyzer.core.NetKey.legacy(k.ssid, k.bssid, l == null ? null : l.gateway);
     }
 }

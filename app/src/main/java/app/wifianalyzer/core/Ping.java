@@ -34,6 +34,17 @@ public final class Ping {
         return new String[]{"", ""};
     }
 
+    /** True if the output says the packet was too big (message too long / fragmentation needed). */
+    public static boolean rejected(String out) {
+        return out != null && TOO_BIG.matcher(out).find();
+    }
+
+    /** True if at least one reply came back. */
+    public static boolean answered(String out) {
+        double[] s = summary(out);
+        return s != null && s[0] < 100;
+    }
+
     /** True if a ping with "do not fragment" was rejected for size, or got no reply at all. */
     public static boolean tooBig(String out) {
         if (out == null) return true;

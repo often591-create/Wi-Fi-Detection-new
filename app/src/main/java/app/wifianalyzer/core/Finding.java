@@ -9,6 +9,10 @@ public final class Finding implements Comparable<Finding> {
         // live diagnosis: network
         NO_WIFI, WEAK_SIGNAL, ROUTER_UNSTABLE, ROUTER_SLOW_PING, NO_INTERNET_UNKNOWN, NO_INTERNET_ROUTER_BAD,
         NO_INTERNET_ISP, EXT_SLOW, BYPASSED, DNS_FAIL, DNS_SLOW, LINK_DROP, CROWDED, CAPTIVE, BAND_HINT, DOUBLE_NAT,
+        /** Nothing could be measured, or the network changed during the test: no verdict is given. */
+        NO_DATA,
+        /** Some test targets answered and some did not. */
+        EXT_PARTIAL,
         // live diagnosis: phone
         HOT, LOW_MEMORY, LOW_STORAGE, POWER_SAVE, CPU_CAP,
         // analysis of samples taken during normal use

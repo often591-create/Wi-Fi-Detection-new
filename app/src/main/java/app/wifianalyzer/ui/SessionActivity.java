@@ -175,8 +175,7 @@ public class SessionActivity extends BaseActivity {
         if (!roaming.events().isEmpty()) {
             StringBuilder b = new StringBuilder();
             for (Roaming.Event e : roaming.events())
-                b.append(getString(R.string.roam_line, Fmt.time(e.time), e.from, e.to, Fmt.one(e.gapMs / 1000.0), e.rssiBefore, e.rssiAfter))
-                        .append('\n');
+                b.append(Texts.roam(this, e)).append('\n');
             Ui.card(page, getString(R.string.roams_title)).addView(Ui.body(this, b.toString().trim()));
             summaryText += "\n" + getString(R.string.roams_title) + "\n" + b;
         }

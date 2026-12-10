@@ -150,7 +150,7 @@
     <string name="f_low_link">Low link speed between phone and router</string>
     <string name="f_source_limit">Wi-Fi has headroom; the download source may be the slow part</string>
     <string name="f_no_download">No download was seen this time</string>
-    <string name="f_roaming_gap">Too long offline when switching router or mesh node</string>
+    <string name="f_roaming_gap">Connection dropped for too long when switching router or mesh node</string>
 
     <!-- findings: details -->
     <string name="d_no_wifi">Using mobile data or no network</string>
@@ -184,7 +184,7 @@
     <string name="d_mbps">About %1$d Mbps</string>
     <string name="d_source_limit">Downloads averaged %1$s without a clear rise in latency</string>
     <string name="d_no_download">Cannot compare against downloading</string>
-    <string name="d_roaming_gap">%1$d switches, longest gap %2$s s</string>
+    <string name="d_roaming_gap">%1$d switches, longest outage caught: %2$s s</string>
 
     <!-- findings: advice -->
     <string name="a_no_wifi">Connect to Wi-Fi and diagnose again; if you use mobile data, check the signal on the Mobile tab</string>
@@ -280,7 +280,6 @@
     <string name="mark_default">Mark</string>
     <string name="mark_point_n">Point %1$d</string>
     <string name="roams_title">Router / mesh node switches</string>
-    <string name="roam_line">%1$s  %2$s → %3$s  offline %4$s s (%5$d → %6$d dBm)</string>
     <string name="no_roams">No router switches while recording.</string>
     <string name="survey_recent">Recent surveys</string>
     <string name="no_sessions">No recordings yet.</string>
@@ -508,7 +507,7 @@
     <string name="pdf_advice_title">Recommendations</string>
     <string name="pdf_weak_point">\"%1$s\" is weak at %2$d dBm: add a mesh node nearby, or adjust the router position and antennas.</string>
     <string name="pdf_weak_overall">Signal was weak more than 30 percent of the time: add mesh nodes, or move the router to the middle of the home or office, at least 1 m above the floor.</string>
-    <string name="pdf_slow_roam">Switching nodes dropped the connection for more than 3 seconds: nodes may be too far apart, or fast roaming (802.11k/v/r) is off.</string>
+    <string name="pdf_slow_roam">Switching nodes dropped the connection for at least 3 seconds: nodes may be too far apart, or fast roaming (802.11k/v/r) is off.</string>
     <string name="pdf_all_good">Every location is within the usable range; no changes needed.</string>
     <string name="pdf_scale">Ratings: excellent ≥ -50, good -51 to -60, fair -61 to -70, weak -71 to -80, very poor ≤ -81 dBm. -67 dBm or better is recommended for video calls and games.</string>
     <string name="pdf_footer">WiFi Analyzer %1$s  page %2$d</string>
@@ -692,7 +691,7 @@
     <string name="cmp_mean">Average at the points</string>
     <string name="cmp_worst">Weakest point</string>
     <string name="cmp_zones">Weak zones</string>
-    <string name="cmp_slow_roams">Hand-overs with 3 s or more cut</string>
+    <string name="cmp_slow_roams">Hand-overs with a caught drop of 3 s or more</string>
     <string name="cmp_verdict_better">Share meeting the target rose from %1$s to %2$s; rating after changes: %3$s.</string>
     <string name="cmp_verdict_worse">Share meeting the target fell from %1$s to %2$s. Things got worse: check where the new equipment is and how it is set up.</string>
     <string name="cmp_verdict_same">Little change (%1$s meets the target after changes).</string>
@@ -725,4 +724,21 @@
     <string name="calib_apply">Apply</string>
     <string name="calib_none">Not calibrated (reports say “phone not calibrated”)</string>
     <string name="calib_now">Calibration now: %1$s dB (used in later surveys)</string>
+    <string name="roam_line_down">%1$s  %2$s → %3$s  offline at least %4$s s (%5$d → %6$d dBm)</string>
+    <string name="roam_line_switch">%1$s  %2$s → %3$s  switched without a caught drop (%4$d → %5$d dBm)</string>
+    <string name="f_no_data">Not enough data for a verdict</string>
+    <string name="d_no_data">Neither the router nor the internet gave a usable figure, so no score is shown</string>
+    <string name="d_no_data_switch">The phone changed network while the test ran, so the figures mix different networks</string>
+    <string name="d_no_data_part">%1$d of %2$d samples were taken while the network changed and were left out</string>
+    <string name="a_no_data">Stay on this Wi-Fi, keep the screen on and run the test again</string>
+    <string name="f_ext_partial">Some test servers do not answer</string>
+    <string name="d_ext_partial">%1$d of %2$d internet test servers gave no answer while the others did</string>
+    <string name="a_ext_partial">One route or one service is down, not the whole internet. If a particular site or app fails, that is the cause; try again later or use another DNS</string>
+    <string name="ring_no_data">Not enough data</string>
+    <string name="no_data_headline">No verdict: not enough data</string>
+    <string name="score_none">Score: not available (not enough data)</string>
+    <string name="restore_done_plans">Restore finished, but some floor-plan images could not be put back. Your records are restored.</string>
+    <string name="restore_no_space">Not enough free storage to restore safely. Your current data is unchanged; free some space and try again.</string>
+    <string name="restore_failed">The restore failed part-way and was undone; your current data is unchanged.</string>
+    <string name="monitor_switched">%1$s  Network changed during the check; this check was not recorded</string>
 </resources>

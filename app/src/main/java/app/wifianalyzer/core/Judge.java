@@ -24,6 +24,10 @@ public final class Judge {
         public boolean dnsOk = true;
         /** Number of samples behind the external figures, for the confidence line. */
         public int extSamples, gwSamples;
+        /** Test targets tried and how many of them did not answer at all. */
+        public int extTargets, extSilent;
+        /** The default network or the Wi-Fi changed while the test ran, so the figures mix different networks. */
+        public boolean invalid;
         /** Measured over a network cable instead of Wi-Fi. */
         public boolean wired;
         /** The network wants a sign-in page before it lets traffic through. */
@@ -45,6 +49,10 @@ public final class Judge {
         List<Finding> f = new ArrayList<>();
         if (!n.wifi) {
             f.add(new Finding(Finding.Code.NO_WIFI, 65, true));
+            return f;
+        }
+        if (n.invalid) {
+            f.add(new Finding(Finding.Code.NO_DATA, 0, true, 1));
             return f;
         }
         // A router that never answers ping while the internet works simply blocks ping.
@@ -72,6 +80,9 @@ public final class Judge {
             f.add(new Finding(Finding.Code.EXT_SLOW, (severe ? 82 : 64) - (gwBad ? 20 : 0), true,
                     n.extLoss, n.extAvg, n.extJitter));
         }
+        // Some targets answered, others did not: one route or one service is down, not the whole internet.
+        if (n.internet && n.extTargets >= 2 && n.extSilent >= 1 && n.extSilent < n.extTargets)
+            f.add(new Finding(Finding.Code.EXT_PARTIAL, 42, true, n.extSilent, n.extTargets));
         if (n.bypassed && n.internet) f.add(new Finding(Finding.Code.BYPASSED, 46, true));
         if (!n.dnsOk) f.add(new Finding(Finding.Code.DNS_FAIL, n.internet ? 80 : 40, true));
         else if (n.dns >= 300) f.add(new Finding(Finding.Code.DNS_SLOW, n.dns >= 1000 ? 66 : 45, true, n.dns));
@@ -82,7 +93,20 @@ public final class Judge {
         if (n.doubleNat) f.add(new Finding(Finding.Code.DOUBLE_NAT, 35, true));
         if (n.neighbours >= 4)
             f.add(new Finding(Finding.Code.CROWDED, n.neighbours >= 8 ? 61 : 50, true, n.neighbours));
+        // No figure from the router or the internet at all: say so instead of letting an empty list read as healthy.
+        boolean measured = n.gwLoss >= 0 || n.gwTcp >= 0 || n.extLoss >= 0 || n.extAvg >= 0 || !n.internet || n.captive;
+        if (!measured) f.add(new Finding(Finding.Code.NO_DATA, 0, true, 0));
         return f;
+    }
+
+    /** True when the verdict is "cannot tell": no serious cause and a NO_DATA finding. */
+    public static boolean noData(List<Finding> f) {
+        boolean none = false;
+        for (Finding x : f) {
+            if (x.serious()) return false;
+            if (x.code == Finding.Code.NO_DATA) none = true;
+        }
+        return none;
     }
 
     /** Whether a {loss, avg, jitter} result is poor enough to confirm with a second target. */

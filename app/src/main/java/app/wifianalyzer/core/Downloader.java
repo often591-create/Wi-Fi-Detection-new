@@ -10,6 +10,8 @@ import java.nio.channels.FileChannel;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
@@ -97,6 +99,21 @@ public final class Downloader {
     }
 
     /** Only strong ETags and dates are valid If-Range validators (RFC 9110 13.1.5). */
+    /** What to do with half a download when it is started again. */
+    public enum Resume { RESUME, RESTART, CHANGED }
+
+    /**
+     * Decides whether saved progress may be continued. A different size or a different ETag / Last-Modified means the
+     * file changed. With no validator on one side (or both), nothing proves the bytes already saved belong to the file
+     * the server offers now, so unless the user gave a SHA-256 that will catch a mixed file at the end, start over.
+     */
+    public static Resume resume(long oldSize, long newSize, String oldTag, String newTag, boolean hasSha256) {
+        if (oldSize != newSize) return Resume.CHANGED;
+        boolean bothTagged = !oldTag.isEmpty() && !newTag.isEmpty();
+        if (bothTagged) return oldTag.equals(newTag) ? Resume.RESUME : Resume.CHANGED;
+        return hasSha256 ? Resume.RESUME : Resume.RESTART;
+    }
+
     static boolean validator(String tag) {
         return tag.startsWith("\"") || tag.matches("(?i)^[a-z]{3}, .*GMT$");
     }
@@ -184,7 +201,14 @@ public final class Downloader {
             }
     }
 
-    public void stop() { stop = true; }
+    /** Connections being read right now, so a stop can cut them instead of waiting for the read timeout. */
+    private final Set<HttpURLConnection> active = ConcurrentHashMap.newKeySet();
+
+    /** Stops the download and closes open connections at once; blocked reads end with an IOException. */
+    public void stop() {
+        stop = true;
+        for (HttpURLConnection c : active) c.disconnect();
+    }
 
     private long blockSize(int b) { return Math.min(BLOCK, info.size - b * BLOCK); }
 
@@ -248,6 +272,8 @@ public final class Downloader {
         long start = info.ranges ? b * BLOCK + done.get(b) : -1;
         long end = info.ranges ? b * BLOCK + blockSize(b) - 1 : -1;
         HttpURLConnection c = connect(opener, info.url, start, end, info.ranges ? info.tag : null);
+        active.add(c);
+        if (stop) c.disconnect();
         try {
             int code = c.getResponseCode();
             if (code >= 500 || code == 429) throw new IOException("server " + code);
@@ -276,6 +302,7 @@ public final class Downloader {
             if (!stop && error == null && (info.ranges ? left > 0 : info.size >= 0 && received.get() < info.size))
                 throw new IOException("connection closed early");
         } finally {
+            active.remove(c);
             c.disconnect();
         }
     }

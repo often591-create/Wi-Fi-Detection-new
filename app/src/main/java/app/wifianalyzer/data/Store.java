@@ -361,6 +361,19 @@ public final class Store {
         return !known;
     }
 
+    /**
+     * Carries a device list recorded under an older network key over to the current one, once: only when nothing is
+     * recorded under the new key yet, so two networks are never merged by this call.
+     */
+    public static void migrateDevices(Context c, String oldKey, String newKey) {
+        if (oldKey.equals(newKey)) return;
+        SQLiteDatabase db = w(c);
+        try (Cursor k = db.rawQuery("SELECT 1 FROM devices WHERE network=? LIMIT 1", new String[]{newKey})) {
+            if (k.moveToFirst()) return;
+        }
+        db.execSQL("UPDATE OR IGNORE devices SET network=? WHERE network=?", new String[]{newKey, oldKey});
+    }
+
     public static List<Device> devices(Context c, String network) {
         List<Device> out = new ArrayList<>();
         try (Cursor k = r(c).rawQuery("SELECT ip, name, label, first, last, network FROM devices WHERE network=?",

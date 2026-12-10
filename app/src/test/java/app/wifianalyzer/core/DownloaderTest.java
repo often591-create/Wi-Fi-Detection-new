@@ -186,4 +186,14 @@ public class DownloaderTest {
         assertTrue(Downloader.validator("\"abc\""));
         assertFalse(Downloader.validator("W/\"abc\""));
     }
+
+    @Test public void resumeNeedsProofTheFileIsTheSame() {
+        assertEquals(Downloader.Resume.RESUME, Downloader.resume(100, 100, "\"a\"", "\"a\"", false));
+        assertEquals(Downloader.Resume.CHANGED, Downloader.resume(100, 100, "\"a\"", "\"b\"", false));
+        assertEquals(Downloader.Resume.CHANGED, Downloader.resume(100, 101, "\"a\"", "\"a\"", true));
+        // No validator on either side: only safe to continue when a SHA-256 will check the result.
+        assertEquals(Downloader.Resume.RESTART, Downloader.resume(100, 100, "", "", false));
+        assertEquals(Downloader.Resume.RESTART, Downloader.resume(100, 100, "\"a\"", "", false));
+        assertEquals(Downloader.Resume.RESUME, Downloader.resume(100, 100, "", "", true));
+    }
 }

@@ -398,6 +398,8 @@ final class ToolsPage extends Page {
         final NetInfo.Link l = NetInfo.link(a);
         if (l == null || l.ip == null) { devices.setText(R.string.connect_wifi_first); return; }
         final String network = NetInfo.networkKey(a);
+        // Lists saved by older versions used a coarser key; move this network's list over once.
+        new Thread(() -> Store.migrateDevices(a, NetInfo.legacyNetworkKey(a), network)).start();
         run(a.getString(R.string.devices_scan), log -> {
             String base = l.ip.substring(0, l.ip.lastIndexOf('.') + 1);
             add(log, a.getString(R.string.devices_range, base));

@@ -125,4 +125,39 @@ public class JudgeTest {
         n.neighbours = -1;
         assertTrue(Judge.network(n).isEmpty());
     }
+
+    @Test public void nothingMeasuredIsNotHealthy() {
+        Judge.Net n = new Judge.Net();
+        List<Finding> f = Judge.network(n);
+        assertTrue(Judge.noData(f));
+        assertTrue(!f.get(0).serious());
+    }
+
+    @Test public void aTestAcrossANetworkSwitchGivesNoVerdict() {
+        Judge.Net n = new Judge.Net();
+        n.gwLoss = 0; n.gwAvg = 3; n.extLoss = 0; n.extAvg = 20;
+        assertTrue(!Judge.noData(Judge.network(n)));
+        n.invalid = true;
+        List<Finding> f = Judge.network(n);
+        assertEquals(1, f.size());
+        assertEquals(Finding.Code.NO_DATA, f.get(0).code);
+        assertTrue(Judge.noData(f));
+    }
+
+    @Test public void aRealProblemBeatsMissingData() {
+        Judge.Net n = new Judge.Net();
+        n.rssi = -85;
+        assertTrue(!Judge.noData(Judge.network(n)));
+    }
+
+    @Test public void someTargetsSilentIsReportedAsPartial() {
+        Judge.Net n = new Judge.Net();
+        n.gwLoss = 0; n.gwAvg = 3; n.extLoss = 0; n.extAvg = 20;
+        n.extTargets = 2; n.extSilent = 1;
+        boolean found = false;
+        for (Finding x : Judge.network(n)) if (x.code == Finding.Code.EXT_PARTIAL) { found = true; assertTrue(!x.serious()); }
+        assertTrue(found);
+        n.extSilent = 2;
+        for (Finding x : Judge.network(n)) assertTrue(x.code != Finding.Code.EXT_PARTIAL);
+    }
 }

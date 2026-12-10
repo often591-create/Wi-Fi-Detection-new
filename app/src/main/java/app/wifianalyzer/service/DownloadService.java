@@ -114,8 +114,17 @@ public class DownloadService extends Service {
         pauseWanted = true;
         status = getString(R.string.dl_timeout);
         Downloader d = job;
-        if (d != null) d.stop();
+        if (d != null) d.stop();   // also cuts the open connections, so the download thread ends within a moment
         synchronized (networkLock) { networkLock.notifyAll(); }
+        // The system wants stopSelf() within seconds. The thread normally gets there first; this is the safety net.
+        ui.postDelayed(() -> {
+            if (running) {
+                Downloader j = job;
+                if (j != null) save(j);
+                Notify.background(this);
+                stopSelf();
+            }
+        }, 3000);
     }
 
     private void loop() {
@@ -207,9 +216,13 @@ public class DownloadService extends Service {
             Downloader.Info info = Downloader.probe(opener, s.getString("url", ""));
             long[] progress = parse(s.getString("progress", ""));
             String oldTag = s.getString("tag", "");
-            if (progress != null && (info.size != s.getLong("size", -1)
-                    || !info.tag.equals(oldTag) && !info.tag.isEmpty() && !oldTag.isEmpty()))
-                throw new Downloader.Fatal(Downloader.CHANGED);
+            if (progress != null) {
+                boolean hasHash = !s.getString("sha256", "").trim().isEmpty();
+                Downloader.Resume r = Downloader.resume(s.getLong("size", -1), info.size, oldTag, info.tag, hasHash);
+                if (r == Downloader.Resume.CHANGED) throw new Downloader.Fatal(Downloader.CHANGED);
+                // Nothing proves the saved bytes belong to the file offered now: start over rather than risk a mixed file.
+                if (r == Downloader.Resume.RESTART) progress = null;
+            }
             file = getContentResolver().openFileDescriptor(Uri.parse(s.getString("uri", "")), "rw");
             if (file == null) throw new SecurityException();
             FileChannel out = new FileOutputStream(file.getFileDescriptor()).getChannel();

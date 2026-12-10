@@ -19,6 +19,8 @@ public final class Analyzer {
         public String bssid = "";
         public double rx, gwLoss = -1, gwMs = -1, extLoss = -1, extMs = -1;
         public int rssi = -127, link = -1, neighbours = -1, thermal = -1;
+        /** The phone changed network while this sample was measured, so its figures are not trusted. */
+        public boolean invalid;
     }
 
     /** Aggregates; medians and means are -1 when there is no data. */
@@ -28,7 +30,7 @@ public final class Analyzer {
                 gwLoss = new ArrayList<>(), extLoss = new ArrayList<>(),
                 speed = new ArrayList<>(), link = new ArrayList<>(),
                 near = new ArrayList<>(), rssi = new ArrayList<>();
-        public int total, offline, weak, hot, saving;
+        public int total, offline, weak, hot, saving, unreliable;
         public double peak;
         public boolean routerAnswers;
         public final List<Roaming.Event> roams;
@@ -39,6 +41,7 @@ public final class Analyzer {
                 if (s.thermal >= 2) hot++;
                 if (s.powerSave) saving++;
                 if (!s.wifi) { offline++; continue; }
+                if (s.invalid) { unreliable++; continue; }
                 boolean busy = s.rx >= BUSY;
                 if (busy) speed.add(s.rx);
                 peak = Math.max(peak, s.rx);
@@ -61,7 +64,8 @@ public final class Analyzer {
             roams = r.events();
         }
 
-        public int online() { return total - offline; }
+        /** Samples that were connected and measured reliably. */
+        public int online() { return total - offline - unreliable; }
     }
 
     public static double median(List<Double> v) {
@@ -88,6 +92,8 @@ public final class Analyzer {
         Summary s = new Summary(samples);
         int online = s.online();
         if (s.offline > 0) f.add(new Finding(Finding.Code.DROPPED, 92, true, s.total, s.offline));
+        // Samples taken while Android switched networks are left out; say how many so the verdict is not over-read.
+        if (s.unreliable > 0 && s.unreliable * 4 >= s.total) f.add(new Finding(Finding.Code.NO_DATA, 35, true, 2, s.unreliable, s.total));
         if (online == 0) return f;
         double gwLoss = s.routerAnswers ? mean(s.gwLoss) : -1;
         double gwBusy = s.routerAnswers ? median(s.gwBusy) : -1;
@@ -111,8 +117,9 @@ public final class Analyzer {
             f.add(new Finding(Finding.Code.SOURCE_LIMIT, 60, true, speed));
         double near = median(s.near);
         if (near >= 5) f.add(new Finding(Finding.Code.CROWDED_TIME, 50, true, near));
+        // Only an outage that was actually seen counts; the time between two samples proves nothing.
         long worstGap = 0;
-        for (Roaming.Event e : s.roams) worstGap = Math.max(worstGap, e.gapMs);
+        for (Roaming.Event e : s.roams) worstGap = Math.max(worstGap, e.downMs);
         if (worstGap >= 3000) f.add(new Finding(Finding.Code.ROAMING_GAP, worstGap >= 10000 ? 80 : 64, true,
                 s.roams.size(), worstGap / 1000.0));
         if (s.hot * 5 >= s.total) f.add(new Finding(Finding.Code.HOT_TIME, 72, false));

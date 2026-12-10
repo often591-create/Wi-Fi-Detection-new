@@ -184,7 +184,7 @@
     <string name="d_mbps">約 %1$d Mbps</string>
     <string name="d_source_limit">下載平均 %1$s，期間延遲沒有明顯升高</string>
     <string name="d_no_download">無法比較下載時的變化</string>
-    <string name="d_roaming_gap">切換 %1$d 次，最久斷 %2$s 秒</string>
+    <string name="d_roaming_gap">切換 %1$d 次，抓到最久斷 %2$s 秒</string>
 
     <!-- findings: advice -->
     <string name="a_no_wifi">連上 Wi-Fi 後再診斷；如果本來就用行動數據，請到「行動網路」頁看訊號</string>
@@ -280,7 +280,6 @@
     <string name="mark_default">標記點</string>
     <string name="mark_point_n">點 %1$d</string>
     <string name="roams_title">切換路由器／Mesh 節點</string>
-    <string name="roam_line">%1$s　%2$s → %3$s　斷線 %4$s 秒（%5$d → %6$d dBm）</string>
     <string name="no_roams">記錄期間沒有切換路由器。</string>
     <string name="survey_recent">最近的場勘</string>
     <string name="no_sessions">還沒有記錄。</string>
@@ -508,7 +507,7 @@
     <string name="pdf_advice_title">建議</string>
     <string name="pdf_weak_point">「%1$s」訊號 %2$d dBm 偏弱：可在附近加 Mesh 節點，或調整路由器位置與天線方向。</string>
     <string name="pdf_weak_overall">超過 3 成時間訊號偏弱：建議增加 Mesh 節點，或把路由器移到住家／辦公室中央、離地 1 公尺以上。</string>
-    <string name="pdf_slow_roam">切換節點時斷線超過 3 秒：節點間距可能過大，或未開啟快速漫遊（802.11k/v/r）。</string>
+    <string name="pdf_slow_roam">切換節點時至少斷線 3 秒：節點間距可能過大，或未開啟快速漫遊（802.11k/v/r）。</string>
     <string name="pdf_all_good">各點訊號都在可用範圍內，不需要調整。</string>
     <string name="pdf_scale">評級：極佳 ≥ -50、良好 -51～-60、普通 -61～-70、偏弱 -71～-80、很差 ≤ -81 dBm。視訊會議與遊戲建議 -67 dBm 以上。</string>
     <string name="pdf_footer">WiFi分析 %1$s　第 %2$d 頁</string>
@@ -692,7 +691,7 @@
     <string name="cmp_mean">標記點平均訊號</string>
     <string name="cmp_worst">最弱的標記點</string>
     <string name="cmp_zones">弱區數量</string>
-    <string name="cmp_slow_roams">切換節點斷線 3 秒以上</string>
+    <string name="cmp_slow_roams">切換節點抓到斷線 3 秒以上</string>
     <string name="cmp_verdict_better">達標比例由 %1$s 提升到 %2$s，改善後評級：%3$s。</string>
     <string name="cmp_verdict_worse">達標比例由 %1$s 降到 %2$s，改善後反而變差，請檢查新設備的位置與設定。</string>
     <string name="cmp_verdict_same">前後差異不大（改善後達標 %1$s）。</string>
@@ -725,4 +724,21 @@
     <string name="calib_apply">套用</string>
     <string name="calib_none">未校正（報告會註明「手機未校正」）</string>
     <string name="calib_now">目前校正值：%1$s dB（之後的場勘會套用）</string>
+    <string name="roam_line_down">%1$s　%2$s → %3$s　至少斷線 %4$s 秒（%5$d → %6$d dBm）</string>
+    <string name="roam_line_switch">%1$s　%2$s → %3$s　已切換，未抓到斷線（%4$d → %5$d dBm）</string>
+    <string name="f_no_data">資料不足，無法下結論</string>
+    <string name="d_no_data">路由器和網際網路都沒有可用的測量值，所以不顯示分數</string>
+    <string name="d_no_data_switch">測試期間手機換了網路，數據混了不同網路，不能採用</string>
+    <string name="d_no_data_part">%1$d / %2$d 筆取樣剛好在網路切換時量到，已排除</string>
+    <string name="a_no_data">停留在這個 Wi-Fi、保持螢幕亮著，再測一次</string>
+    <string name="f_ext_partial">部分測試伺服器沒有回應</string>
+    <string name="d_ext_partial">%2$d 個外網測試伺服器中有 %1$d 個完全沒回應，其他都有</string>
+    <string name="a_ext_partial">是某條路徑或某個服務有問題，不是整個外網斷線。如果只有特定網站或 App 打不開，原因就在那；稍後再試，或改用其他 DNS</string>
+    <string name="ring_no_data">資料不足</string>
+    <string name="no_data_headline">無法下結論：資料不足</string>
+    <string name="score_none">分數：無（資料不足）</string>
+    <string name="restore_done_plans">還原完成，但部分平面圖圖片沒能放回去；紀錄資料已還原。</string>
+    <string name="restore_no_space">儲存空間不足，無法安全還原。現有資料沒有變動，請先清出空間再試。</string>
+    <string name="restore_failed">還原過程失敗，已復原；現有資料沒有變動。</string>
+    <string name="monitor_switched">%1$s　檢查期間網路切換了，這次不記錄</string>
 </resources>

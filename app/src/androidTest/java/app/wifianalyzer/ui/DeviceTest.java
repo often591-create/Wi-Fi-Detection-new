@@ -347,6 +347,101 @@ public class DeviceTest {
         assertNotNull(Db.get(ctx));
     }
 
+    /** A damaged line costs that line only; a second run (after an interrupted first one) adds nothing twice. */
+    @Test public void j2_legacyImportSurvivesBadLinesAndRerun() throws Exception {
+        ctx.getSharedPreferences("migration", Context.MODE_PRIVATE).edit().clear().commit();
+        File logs = new File(ctx.getFilesDir(), "logs");
+        logs.mkdirs();
+        File csv = new File(logs, "2026-11-01_09-00-00.csv");
+        byte[] text = "seconds,rssi_dbm,mark\n0,-50,\n1,abc,\n2,-52,\n3\n4,-54,門口\n".getBytes(StandardCharsets.UTF_8);
+        try (FileOutputStream o = new FileOutputStream(csv)) { o.write(text); }
+        java.util.Set<Long> known = new java.util.HashSet<>();
+        for (Store.Session x : Store.sessions(ctx, Store.WIFI, 1000)) known.add(x.id);
+        int before = known.size();
+        LegacyImport.run(ctx);
+        List<Store.Session> now = Store.sessions(ctx, Store.WIFI, 1000);
+        assertEquals(before + 1, now.size());
+        long id = -1;
+        for (Store.Session x : now) if (!known.contains(x.id)) id = x.id;
+        assertTrue(id >= 0);
+        assertEquals(3, Store.wifiRows(ctx, id).size());   // 0, 2 and 4 were readable; "abc" and the short line were skipped
+        assertTrue(new File(ctx.getFilesDir(), "legacy/logs/" + csv.getName()).exists());
+        // The app was killed before the file was moved: it comes back, the flag is still unset.
+        try (FileOutputStream o = new FileOutputStream(csv)) { o.write(text); }
+        ctx.getSharedPreferences("migration", Context.MODE_PRIVATE).edit().putBoolean("v2", false).commit();
+        LegacyImport.run(ctx);
+        assertEquals(before + 1, Store.sessions(ctx, Store.WIFI, 1000).size());
+        assertFalse(csv.exists());
+        // A file with nothing readable in it is kept where it is, never thrown away.
+        File junk = new File(logs, "2026-11-02_09-00-00.csv");
+        try (FileOutputStream o = new FileOutputStream(junk)) { o.write("seconds,rssi_dbm\nx,y\nz,w\n".getBytes(StandardCharsets.UTF_8)); }
+        ctx.getSharedPreferences("migration", Context.MODE_PRIVATE).edit().putBoolean("v2", false).commit();
+        LegacyImport.run(ctx);
+        assertTrue(junk.exists());
+        assertEquals(before + 1, Store.sessions(ctx, Store.WIFI, 1000).size());
+        junk.delete();
+    }
+
+    /** Restore refuses anything that is not a healthy backup, keeps the current data, and leaves no temp files behind. */
+    @Test public void i2_restoreRejectsBadBackups() throws Exception {
+        long id = Store.addSession(ctx, Store.SPEED, 3000, 4000, "還原保護測試", "{\"text\":\"y\"}");
+        File good = new File(ctx.getCacheDir(), "good.zip");
+        Backup.export(ctx, Uri.fromFile(good));
+
+        // 1. A database file that is just noise.
+        File noise = zip("noise.zip", new String[]{"wifianalyzer.db"}, new byte[][]{new byte[4096]});
+        assertFalse(Backup.restore(ctx, Uri.fromFile(noise)));
+        // 2. A real SQLite file that is not this app's database (no tables of ours).
+        File foreign = new File(ctx.getCacheDir(), "foreign.db");
+        foreign.delete();
+        android.database.sqlite.SQLiteDatabase f = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(foreign, null);
+        f.execSQL("CREATE TABLE sessions (id INTEGER PRIMARY KEY)");
+        f.setVersion(1);
+        f.close();
+        File other = zip("foreign.zip", new String[]{"wifianalyzer.db"}, new byte[][]{java.nio.file.Files.readAllBytes(foreign.toPath())});
+        assertFalse(Backup.restore(ctx, Uri.fromFile(other)));
+        // 3. Far too many entries.
+        String[] names = new String[5100];
+        byte[][] data = new byte[5100][];
+        for (int i = 0; i < names.length; i++) { names[i] = "junk/" + i; data[i] = new byte[]{1}; }
+        assertFalse(Backup.restore(ctx, Uri.fromFile(zip("many.zip", names, data))));
+        // 4. A good backup that also carries path tricks: restores, and nothing lands outside the app's folders.
+        byte[] db;
+        try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.FileInputStream(good))) {
+            java.util.zip.ZipEntry e = z.getNextEntry();
+            while (e != null && !e.getName().equals("wifianalyzer.db")) e = z.getNextEntry();
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = z.read(buf)) > 0; ) b.write(buf, 0, n);
+            db = b.toByteArray();
+        }
+        File tricky = zip("tricky.zip", new String[]{"wifianalyzer.db", "plans/../../evil.txt", "plans/sub/deep.jpg", "../evil2"},
+                new byte[][]{db, {1}, {2}, {3}});
+        Store.deleteSession(ctx, id);
+        assertTrue(Backup.restore(ctx, Uri.fromFile(tricky)));
+        assertNotNull(Store.session(ctx, id));
+        assertFalse(new File(ctx.getFilesDir(), "evil.txt").exists());
+        assertFalse(new File(ctx.getFilesDir().getParentFile(), "evil2").exists());
+        assertFalse(new File(Backup.plans(ctx), "sub").exists());
+        File dir = ctx.getDatabasePath(Db.NAME).getParentFile();
+        assertFalse(new File(dir, Db.NAME + ".restore").exists());
+        assertFalse(new File(dir, Db.NAME + ".undo").exists());
+        // Every refusal above left the current data alone.
+        assertNotNull(Store.session(ctx, id));
+    }
+
+    private static File zip(String name, String[] names, byte[][] data) throws Exception {
+        File out = new File(ctx.getCacheDir(), name);
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new FileOutputStream(out))) {
+            for (int i = 0; i < names.length; i++) {
+                z.putNextEntry(new java.util.zip.ZipEntry(names[i]));
+                z.write(data[i]);
+                z.closeEntry();
+            }
+        }
+        return out;
+    }
+
     /** Adds a marked point at plan position (x, y). */
     private static void mark(long id, long t, String name, double x, double y, int rssi) {
         Store.WifiRow r = new Store.WifiRow();

@@ -205,15 +205,21 @@ public class SettingsActivity extends BaseActivity {
             if (monitor) stopService(new android.content.Intent(this, MonitorService.class));
             new Thread(() -> {
                 boolean ok;
+                int why = R.string.restore_bad;
                 try {
                     ok = Backup.restore(this, uri);
+                    if (ok && Backup.planErrors > 0) why = R.string.restore_done_plans;
+                } catch (Backup.NoSpace e) {
+                    ok = false;
+                    why = R.string.restore_no_space;
                 } catch (Exception e) {
                     ok = false;
+                    why = R.string.restore_failed;
                 }
-                final boolean done = ok;
+                final int shown = ok ? (why == R.string.restore_done_plans ? why : R.string.restore_done) : why;
                 runOnUiThread(() -> {
                     if (monitor) MonitorService.start(this);
-                    Ui.message(this, getString(R.string.backup_restore), getString(done ? R.string.restore_done : R.string.restore_bad));
+                    Ui.message(this, getString(R.string.backup_restore), getString(shown));
                 });
             }).start();
         }));

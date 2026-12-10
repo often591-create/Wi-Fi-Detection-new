@@ -283,7 +283,7 @@ final class PdfReport {
         Roaming roaming = new Roaming();
         for (Store.WifiRow r : rows) if (r.mark == null) roaming.offer(r.t, r.rssi > -127 ? r.bssid : null, s.adjust(r.rssi));
         int n = 0;
-        for (Roaming.Event e : roaming.events()) if (e.gapMs >= 3000) n++;
+        for (Roaming.Event e : roaming.events()) if (e.downMs >= 3000) n++;
         return n;
     }
 
@@ -489,8 +489,7 @@ final class PdfReport {
             para(c.getString(R.string.pdf_roaming_title), 13, true);
             StringBuilder b = new StringBuilder();
             for (Roaming.Event e : roaming.events())
-                b.append(c.getString(R.string.roam_line, Fmt.time(e.time), e.from, e.to, Fmt.one(e.gapMs / 1000.0),
-                        e.rssiBefore, e.rssiAfter)).append('\n');
+                b.append(Texts.roam(c, e)).append('\n');
             para(b.toString().trim(), 9, false);
         }
 
@@ -503,7 +502,7 @@ final class PdfReport {
         }
         if (n > 0 && weak * 100 / n >= 30) adv.append("• ").append(c.getString(R.string.pdf_weak_overall)).append('\n');
         for (Roaming.Event e : roaming.events())
-            if (e.gapMs >= 3000) { adv.append("• ").append(c.getString(R.string.pdf_slow_roam)).append('\n'); break; }
+            if (e.downMs >= 3000) { adv.append("• ").append(c.getString(R.string.pdf_slow_roam)).append('\n'); break; }
         if (weakPoints == 0 && (n == 0 || weak * 100 / n < 30)) adv.append("• ").append(c.getString(R.string.pdf_all_good)).append('\n');
         adv.append("\n").append(c.getString(R.string.pdf_scale));
         para(adv.toString().trim(), 10, false);

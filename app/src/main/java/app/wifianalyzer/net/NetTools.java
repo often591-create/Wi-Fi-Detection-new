@@ -2,6 +2,7 @@ package app.wifianalyzer.net;
 
 import android.net.Network;
 import app.wifianalyzer.core.Dns;
+import app.wifianalyzer.core.Mtu;
 import app.wifianalyzer.core.Ping;
 import java.io.InputStream;
 import java.net.ConnectException;
@@ -118,15 +119,10 @@ public final class NetTools {
 
     /** Largest IPv4 packet that passes without fragmentation (payload + 28), or -1 if ping cannot test it. */
     public static int mtu(String host) {
-        String probe = run("/system/bin/ping", "-c", "1", "-W", "2", "-M", "do", "-s", "1200", host);
-        if (probe == null || probe.contains("invalid") || probe.contains("usage") || Ping.tooBig(probe)) return -1;
-        int lo = 1200, hi = 1472;
-        while (lo < hi) {
-            int mid = (lo + hi + 1) / 2;
-            String r = run("/system/bin/ping", "-c", "1", "-W", "2", "-M", "do", "-s", String.valueOf(mid), host);
-            if (Ping.tooBig(r)) hi = mid - 1; else lo = mid;
-        }
-        return lo + 28;
+        String probe = run("/system/bin/ping", "-c", "1", "-W", "2", "-M", "do", "-s", String.valueOf(Mtu.LOW), host);
+        if (probe != null && (probe.contains("invalid") || probe.contains("usage"))) return -1;
+        return Mtu.search(size -> Mtu.classify(run("/system/bin/ping", "-c", "1", "-W", "2", "-M", "do", "-s",
+                String.valueOf(size), host)));
     }
 
     /** {ms, response code, answers} for an A query to a DNS server; ms is -1 on timeout. */
