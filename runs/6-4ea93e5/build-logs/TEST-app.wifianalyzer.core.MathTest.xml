@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.MathTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-10T14:55:56.419Z" hostname="runnervmdxvd2" time="0.009">
+  <properties/>
+  <testcase name="overlapUsesWidth" classname="app.wifianalyzer.core.MathTest" time="0.0"/>
+  <testcase name="rankAvoidsBusySpectrum" classname="app.wifianalyzer.core.MathTest" time="0.001"/>
+  <testcase name="trueEightyPlusEightyKeepsTwoBlocks" classname="app.wifianalyzer.core.MathTest" time="0.0"/>
+  <testcase name="channelWidthFromScanResult" classname="app.wifianalyzer.core.MathTest" time="0.0"/>
+  <testcase name="roamingOutageSpan" classname="app.wifianalyzer.core.MathTest" time="0.0"/>
+  <testcase name="csvAndRedact" classname="app.wifianalyzer.core.MathTest" time="0.002"/>
+  <testcase name="dns" classname="app.wifianalyzer.core.MathTest" time="0.0"/>
+  <testcase name="fmt" classname="app.wifianalyzer.core.MathTest" time="0.001"/>
+  <testcase name="idw" classname="app.wifianalyzer.core.MathTest" time="0.001"/>
+  <testcase name="cell" classname="app.wifianalyzer.core.MathTest" time="0.001"/>
+  <testcase name="ping" classname="app.wifianalyzer.core.MathTest" time="0.001"/>
+  <testcase name="security" classname="app.wifianalyzer.core.MathTest" time="0.001"/>
+  <testcase name="roaming" classname="app.wifianalyzer.core.MathTest" time="0.0"/>
+  <testcase name="channels" classname="app.wifianalyzer.core.MathTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
