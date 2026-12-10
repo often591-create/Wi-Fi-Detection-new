@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dl_restart">重新下載</string>
+    <string name="csv_text_note">CSV 中看似公式的名稱會加上「text: 」前綴，避免試算表執行；原始紀錄保留。</string>
     <string name="result_not_saved">有一筆結果未能儲存到歷史記錄。請檢查可用空間，並在離開此頁前保留結果副本。</string>
     <string name="observe_retry_save">重試儲存結果</string>
     <string name="observe_saving">正在儲存分析…</string>

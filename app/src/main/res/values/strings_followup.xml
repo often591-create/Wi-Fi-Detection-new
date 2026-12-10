@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dl_restart">Download again</string>
+    <string name="csv_text_note">Formula-like names are prefixed with “text: ” in CSV exports so spreadsheets treat them as text. Original records are preserved.</string>
     <string name="result_not_saved">A result could not be saved to history. Check available storage and keep a copy of the result before leaving this page.</string>
     <string name="observe_retry_save">Retry saving result</string>
     <string name="observe_saving">Saving analysis…</string>

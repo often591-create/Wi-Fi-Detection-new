@@ -100,8 +100,10 @@ public class SessionActivity extends BaseActivity {
         else if (s.kind.startsWith("cell")) renderCell();
         else renderText();
         LinearLayout actions = Ui.card(page, getString(R.string.actions));
-        if (s.kind.equals(Store.WIFI) || s.kind.startsWith("cell"))
+        if (s.kind.equals(Store.WIFI) || s.kind.startsWith("cell")) {
             actions.addView(Ui.button(this, getString(R.string.export_csv), v -> exportCsv()));
+            actions.addView(Ui.note(this, getString(R.string.csv_text_note)));
+        }
         if (s.kind.equals(Store.WIFI)) {
             actions.addView(Ui.primary(this, getString(R.string.pdf_report), v -> exportPdf()));
             if (project.size() > 1)
@@ -242,15 +244,18 @@ public class SessionActivity extends BaseActivity {
                     out.write(Csv.line("time", "rssi_dbm", "link_mbps", "freq_mhz", "channel", "bssid", "ssid", "mark", "plan_x", "plan_y"));
                     for (Store.WifiRow r : wifi)
                         out.write(Csv.line(Fmt.iso(r.t), r.rssi <= -127 ? "" : r.rssi, r.link < 0 ? "" : r.link, r.freq <= 0 ? "" : r.freq,
-                                r.freq <= 0 ? "" : WifiMath.channel(r.freq), r.bssid, r.ssid, r.mark == null ? "" : r.mark,
+                                r.freq <= 0 ? "" : WifiMath.channel(r.freq), Csv.spreadsheetText(r.bssid), Csv.spreadsheetText(r.ssid),
+                                Csv.spreadsheetText(r.mark),
                                 r.x < 0 ? "" : String.format(Locale.US, "%.4f", r.x), r.y < 0 ? "" : String.format(Locale.US, "%.4f", r.y)));
                 } else {
                     out.write(Csv.line("time", "type", "rsrp", "rsrq", "sinr", "pci", "channel", "band", "cell", "tac_lac", "plmn", "lat", "lon", "mark"));
                     for (Store.CellRow r : cell)
-                        out.write(Csv.line(Fmt.iso(r.t), r.type, r.rsrp == Integer.MAX_VALUE ? "" : r.rsrp, r.rsrq == Integer.MAX_VALUE ? "" : r.rsrq,
-                                Double.isNaN(r.sinr) ? "" : Fmt.one(r.sinr), r.pci < 0 ? "" : r.pci, r.channel < 0 ? "" : r.channel, r.band,
-                                r.cell, r.area < 0 ? "" : r.area, r.plmn, Double.isNaN(r.lat) ? "" : String.format(Locale.US, "%.6f", r.lat),
-                                Double.isNaN(r.lon) ? "" : String.format(Locale.US, "%.6f", r.lon), r.mark == null ? "" : r.mark));
+                        out.write(Csv.line(Fmt.iso(r.t), Csv.spreadsheetText(r.type), r.rsrp == Integer.MAX_VALUE ? "" : r.rsrp,
+                                r.rsrq == Integer.MAX_VALUE ? "" : r.rsrq, Double.isNaN(r.sinr) ? "" : Fmt.one(r.sinr),
+                                r.pci < 0 ? "" : r.pci, r.channel < 0 ? "" : r.channel, Csv.spreadsheetText(r.band),
+                                Csv.spreadsheetText(r.cell), r.area < 0 ? "" : r.area, Csv.spreadsheetText(r.plmn),
+                                Double.isNaN(r.lat) ? "" : String.format(Locale.US, "%.6f", r.lat),
+                                Double.isNaN(r.lon) ? "" : String.format(Locale.US, "%.6f", r.lon), Csv.spreadsheetText(r.mark)));
                 }
             }
             return true;

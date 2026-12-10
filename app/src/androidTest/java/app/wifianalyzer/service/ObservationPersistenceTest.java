@@ -204,13 +204,29 @@ public class ObservationPersistenceTest {
         }
     }
 
-    private String resultNotificationTitle() {
+    private Notification resultNotification() {
         for (StatusBarNotification n : Notify.manager(c).getActiveNotifications())
-            if (n.getId() == Notify.ID_OBSERVE_DONE) {
-                CharSequence title = n.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
-                return title == null ? "" : title.toString();
-            }
-        return "";
+            if (n.getId() == Notify.ID_OBSERVE_DONE) return n.getNotification();
+        return null;
+    }
+
+    private static String notificationField(Notification n, String key) {
+        CharSequence value = n == null ? null : n.extras.getCharSequence(key);
+        return value == null ? "" : value.toString();
+    }
+
+    private boolean hasResultNotification(int title, int text) {
+        Notification n = resultNotification();
+        Context localized = Lang.wrap(c);
+        return localized.getString(title).equals(notificationField(n, Notification.EXTRA_TITLE))
+                && localized.getString(text).equals(notificationField(n, Notification.EXTRA_TEXT));
+    }
+
+    private void assertResultNotification(int title, int text) {
+        Notification n = resultNotification();
+        assertNotNull("the result notification must be present", n);
+        assertEquals(Lang.wrap(c).getString(title), notificationField(n, Notification.EXTRA_TITLE));
+        assertEquals(Lang.wrap(c).getString(text), notificationField(n, Notification.EXTRA_TEXT));
     }
 
     @Test public void serviceReportsFailedSaveThenRetriesWithoutDuplicatingOrLeakingItsGuard() {
@@ -218,20 +234,24 @@ public class ObservationPersistenceTest {
         rejectInserts(true);
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
             activity.onActivity(a -> ObserveService.retrySave(a));
-            await(() -> !ObserveService.running && !resultNotificationTitle().isEmpty());
+            await(() -> !ObserveService.running
+                    && hasResultNotification(R.string.observe_card, R.string.observe_save_failed));
             assertEquals(-1, ObserveService.lastSession);
             assertTrue(ObserveService.hasPending(c));
             assertFalse(Store.hasObservation());
             assertFalse(ObserveService.saving);
-            assertEquals(Lang.wrap(c).getString(R.string.observe_card), resultNotificationTitle());
+            assertResultNotification(R.string.observe_card, R.string.observe_save_failed);
             assertEquals(Lang.wrap(c).getString(R.string.observe_save_failed), ObserveService.live);
             assertEquals(0, count(r));
             rejectInserts(false);
             activity.onActivity(a -> { ObserveService.retrySave(a); ObserveService.retrySave(a); });
-            await(() -> !ObserveService.running && ObserveService.lastSession > 0 && !ObserveService.hasPending(c));
+            // notify() queues work in system_server; the service's own completion flag is not a
+            // barrier for getActiveNotifications(). Await the exact system-visible result too.
+            await(() -> !ObserveService.running && ObserveService.lastSession > 0 && !ObserveService.hasPending(c)
+                    && hasResultNotification(R.string.observe_done, R.string.observe_done_text));
             assertFalse(Store.hasObservation());
             assertFalse(ObserveService.saving);
-            assertEquals(Lang.wrap(c).getString(R.string.observe_done), resultNotificationTitle());
+            assertResultNotification(R.string.observe_done, R.string.observe_done_text);
             assertEquals(1, count(r));
         }
     }

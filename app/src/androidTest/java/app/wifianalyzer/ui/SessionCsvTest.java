@@ -7,6 +7,7 @@ import android.content.Context;
 import android.net.Uri;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import app.wifianalyzer.core.Csv;
 import app.wifianalyzer.core.Fmt;
 import app.wifianalyzer.data.Store;
 import java.io.File;
@@ -83,6 +84,49 @@ public class SessionCsvTest {
         }
     }
 
+    @Test public void formulaProtectionChangesOnlyExportedTextAndKeepsSignedNumbers() throws Exception {
+        Store.WifiRow wifi = new Store.WifiRow();
+        wifi.t = 6000;
+        wifi.rssi = -61;
+        wifi.link = 0;
+        wifi.bssid = "@mac";
+        wifi.ssid = " \t=1+1";
+        wifi.mark = "\ufeff＋1+1";
+        wifi.x = .125;
+        wifi.y = .875;
+        Store.CellRow cell = new Store.CellRow();
+        cell.t = 7000;
+        cell.type = "=1+1";
+        cell.rsrp = -99;
+        cell.rsrq = -12;
+        cell.sinr = -4.5;
+        cell.band = "+B3";
+        cell.cell = "＠id";
+        cell.plmn = "@carrier";
+        cell.lat = -25.033964;
+        cell.lon = -121.564468;
+        cell.mark = "\t-1+1";
+        File file = File.createTempFile("text-only-protection-", ".csv", context.getCacheDir());
+        try {
+            assertTrue(SessionActivity.writeCsv(context, Uri.fromFile(file), Store.WIFI,
+                    Collections.singletonList(wifi), Collections.emptyList()));
+            assertEquals(Arrays.asList(Fmt.iso(wifi.t), "-61", "0", "", "", "text: @mac", "text:  \t=1+1",
+                    "text: \ufeff＋1+1", "0.1250", "0.8750"), Csv.split(content(file).split("\r\n")[1]));
+            assertEquals(" \t=1+1", wifi.ssid);
+            assertEquals("\ufeff＋1+1", wifi.mark);
+            assertTrue(SessionActivity.writeCsv(context, Uri.fromFile(file), Store.CELL1,
+                    Collections.emptyList(), Collections.singletonList(cell)));
+            assertEquals(Arrays.asList(Fmt.iso(cell.t), "text: =1+1", "-99", "-12", "-4.5", "", "", "text: +B3",
+                    "text: ＠id", "", "text: @carrier", "-25.033964", "-121.564468", "text: \t-1+1"),
+                    Csv.split(content(file).split("\r\n")[1]));
+            assertEquals("=1+1", cell.type);
+            assertEquals("@carrier", cell.plmn);
+            assertEquals("\t-1+1", cell.mark);
+        } finally {
+            file.delete();
+        }
+    }
+
     private String content(File file) throws Exception {
         byte[] bytes = Files.readAllBytes(file.toPath());
         assertTrue(bytes.length > 3);
@@ -90,7 +134,7 @@ public class SessionCsvTest {
         assertEquals(0xbb, bytes[1] & 0xff);
         assertEquals(0xbf, bytes[2] & 0xff);
         String csv = new String(bytes, StandardCharsets.UTF_8);
-        assertEquals(-1, csv.indexOf('\ufeff', 1));
+        // User text can itself contain U+FEFF; the encoding marker belongs only to the start.
         return csv.substring(1);
     }
 }
