@@ -424,7 +424,7 @@
 
     <!-- download -->
     <string name="dl_title">Download mode</string>
-    <string name="dl_intro">Paste a direct download link to a large file to download it over several connections at once. It continues with the screen off or in other apps; if the network drops, it waits up to 30 minutes and resumes automatically.</string>
+    <string name="dl_intro">Paste a direct link to a large file. Multiple connections are used when safe resume is supported; otherwise downloads restart from the beginning. Downloads continue with the screen off or in other apps and wait up to 30 minutes after a network drop.</string>
     <string name="dl_paste">Paste from clipboard</string>
     <string name="dl_hash_hint">SHA-256 (optional, checked when done)</string>
     <string name="dl_threads">Connections (more is not always faster)</string>

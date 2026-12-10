@@ -63,9 +63,9 @@ public class ReportTextTest {
 
     @Test public void oneOfflineSampleHasUnknownDuration() {
         Roaming roaming = new Roaming();
-        roaming.offer(1000, "ap-a", -60);
+        roaming.offer(1000, "aa:bb:cc:dd:ee:01", -60);
         roaming.offer(1500, null, -127);
-        roaming.offer(2000, "ap-b", -50);
+        roaming.offer(2000, "aa:bb:cc:dd:ee:02", -50);
         assertEquals(1, roaming.events().size());
         Roaming.Event event = roaming.events().get(0);
         assertTrue(event.sawOffline);

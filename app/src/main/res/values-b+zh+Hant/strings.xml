@@ -424,7 +424,7 @@
 
     <!-- download -->
     <string name="dl_title">下載模式</string>
-    <string name="dl_intro">貼上大檔案的直接下載連結，用多條連線同時下載。螢幕關閉或切到別的 App 也會繼續；網路斷線會等最多 30 分鐘，恢復後自動續傳。</string>
+    <string name="dl_intro">貼上大型檔案的直接下載連結。支援安全續傳時會使用多條連線，否則從頭下載。螢幕關閉或切到別的 App 也會繼續；網路中斷會等待最多 30 分鐘。</string>
     <string name="dl_paste">從剪貼簿貼上</string>
     <string name="dl_hash_hint">SHA-256（選填，下載完會自動比對）</string>
     <string name="dl_threads">同時連線數（越多不一定越快）</string>
