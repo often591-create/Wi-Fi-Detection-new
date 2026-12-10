@@ -83,9 +83,11 @@ public final class CellMath {
         return 4;
     }
 
-    /** Android reports SINR either in dB or in tenths of dB depending on the API; normalise to dB. */
-    public static double sinrDb(int raw) {
-        return Math.abs(raw) > 50 ? raw / 10.0 : raw;
+    /** LTE getRssnr(): API 26–29 returns tenths of dB; API 30+ returns dB. NaN means unavailable. */
+    public static double sinrDb(int raw, int sdkInt) {
+        if (raw == Integer.MAX_VALUE || raw == Integer.MIN_VALUE) return Double.NaN;
+        double db = sdkInt < 30 ? raw / 10.0 : raw;
+        return db >= -20 && db <= 30 ? db : Double.NaN;
     }
 
     /** "46692" style operator code, or "" when MCC/MNC are missing. */

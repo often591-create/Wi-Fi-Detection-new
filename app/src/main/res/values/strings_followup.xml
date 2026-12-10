@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dl_restart">Download again</string>
+    <string name="result_not_saved">A result could not be saved to history. Check available storage and keep a copy of the result before leaving this page.</string>
+    <string name="observe_retry_save">Retry saving result</string>
+    <string name="observe_saving">Saving analysis…</string>
+    <string name="observe_save_failed">Saving the analysis has not finished. Free some storage, then retry saving. The result below is still available.</string>
+    <string name="observe_save_failed_memory">Saving the analysis has not finished, and its recovery copy is only available while this app process stays open. Free some storage, then retry saving before closing the app. You can also share the result below.</string>
+    <string name="observe_load_failed">Saved analyses could not be read. Check available storage and reopen this page to try again.</string>
+    <string name="monitor_save_failed">The monitoring record could not be saved. Check available storage.</string>
+    <string name="restore_stop_observe">Finish the current analysis and save any pending result before restoring a backup.</string>
+</resources>

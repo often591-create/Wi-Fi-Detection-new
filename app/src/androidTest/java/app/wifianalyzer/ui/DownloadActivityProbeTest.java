@@ -9,9 +9,11 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.rule.GrantPermissionRule;
 import app.wifianalyzer.core.Downloader;
+import app.wifianalyzer.R;
 import app.wifianalyzer.service.DownloadService;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -51,6 +53,25 @@ public class DownloadActivityProbeTest {
         assertEquals(Boolean.TRUE, field(a, "probing"));
         assertEquals(View.VISIBLE, ((Button) field(a, "cancel")).getVisibility());
         return (Downloader.Cancellation) field(a, "probeCancellation");
+    }
+
+    @Test public void failedIntegrityCheckOffersAnEnabledDownloadAgainAction() throws Exception {
+        android.content.Context context = ApplicationProvider.getApplicationContext();
+        assertFalse(DownloadService.running);
+        DownloadService.state(context).edit().clear().putString("uri", "content://test/destination")
+                .putString("url", "https://example.test/file.bin").putBoolean("restart", true).commit();
+        try (ActivityScenario<DownloadActivity> scenario = ActivityScenario.launch(DownloadActivity.class)) {
+            scenario.onActivity(a -> {
+                try {
+                    java.lang.reflect.Method refresh = DownloadActivity.class.getDeclaredMethod("refresh");
+                    refresh.setAccessible(true);
+                    refresh.invoke(a);
+                } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                Button action = (Button) field(a, "start");
+                assertTrue(action.isEnabled());
+                assertEquals(a.getString(R.string.dl_restart), action.getText().toString());
+            });
+        } finally { DownloadService.state(context).edit().clear().commit(); }
     }
 
     @Test public void cancelButtonDisconnectsTheInitialProbe() throws Exception {

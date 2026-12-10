@@ -53,15 +53,29 @@ public class MonitorService extends Service {
 
     private final Runnable check = new Runnable() {
         @Override public void run() {
-            if (stopped) return;
-            try {
-                once();
-            } catch (Exception e) {
-                status = getString(R.string.monitor_error, e.getClass().getSimpleName());
-            }
+            runCheck();
             schedule();
         }
     };
+
+    /** One check without scheduling; storage failures remain visible while later checks can retry. */
+    void runCheck() {
+        if (stopped) return;
+        try {
+            once();
+        } catch (SaveFailure e) {
+            publishStatus(getString(R.string.monitor_save_failed));
+        } catch (Exception e) {
+            publishStatus(getString(R.string.monitor_error, e.getClass().getSimpleName()));
+        }
+        synchronized (this) {
+            if (!stopped) try {
+                Notify.manager(this).notify(Notify.ID_MONITOR, ongoing(status));
+            } catch (RuntimeException ignored) {
+                // A notification failure must not end the monitor's worker or its next check.
+            }
+        }
+    }
 
     public static void start(Context c) {
         Prefs.monitorOn(c, true);
@@ -80,6 +94,10 @@ public class MonitorService extends Service {
         if (STOP.equals(action)) {
             Prefs.monitorOn(this, false);
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (CHECK.equals(action) && !Prefs.monitorOn(this)) {
+            stopSelf(); // Ignore any alarm delivered after the user already disabled monitoring.
             return START_NOT_STICKY;
         }
         if (thread != null) {
@@ -123,61 +141,76 @@ public class MonitorService extends Service {
         return START_STICKY;
     }
 
-    private void now() {
-        if (worker == null) return;
+    private synchronized void now() {
+        if (stopped || worker == null) return;
         worker.removeCallbacks(check);
         // Hold the CPU only for the duration of one check.
         wake.acquire(60_000);
         worker.post(check);
     }
 
-    private void schedule() {
+    private synchronized void schedule() {
         if (stopped) return;
         // One pending check at a time: a check started by "screen on" must not leave a second chain running.
         worker.removeCallbacks(check);
-        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-        PendingIntent p = PendingIntent.getService(this, 9, new Intent(this, MonitorService.class).setAction(CHECK),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        am.cancel(p);
-        if (pm.isInteractive()) {
-            worker.postDelayed(check, ON_INTERVAL);
-            if (wake.isHeld()) wake.release();
-        } else if (Prefs.preciseOff(this)) {
-            wake.acquire(OFF_INTERVAL + 60_000);
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            PendingIntent p = PendingIntent.getService(this, 9, new Intent(this, MonitorService.class).setAction(CHECK),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            am.cancel(p);
+            if (pm.isInteractive()) {
+                worker.postDelayed(check, ON_INTERVAL);
+                if (wake.isHeld()) wake.release();
+            } else if (Prefs.preciseOff(this)) {
+                wake.acquire(OFF_INTERVAL + 60_000);
+                worker.postDelayed(check, OFF_INTERVAL);
+            } else {
+                if (wake.isHeld()) wake.release();
+                long at = SystemClock.elapsedRealtime() + OFF_INTERVAL;
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p);
+            }
+        } catch (RuntimeException e) {
+            status = getString(R.string.monitor_error, e.getClass().getSimpleName());
+            // Retain one retry even if an OEM rejects alarm/wake operations. It may run late
+            // while asleep, but the HandlerThread must remain alive for screen-on checks.
+            worker.removeCallbacks(check);
             worker.postDelayed(check, OFF_INTERVAL);
-        } else {
-            if (wake.isHeld()) wake.release();
-            long at = SystemClock.elapsedRealtime() + OFF_INTERVAL;
-            am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p);
         }
     }
 
     private void once() {
         long now = System.currentTimeMillis();
-        lastCheck = now;
+        synchronized (this) {
+            if (stopped) return;
+            lastCheck = now;
+        }
+        // Retention is independent of whether a network measurement is available. In particular,
+        // the offline branch below writes a new row too, and must not bypass daily maintenance.
+        pruneIfDue(now);
+        if (stopped) return;
         if (DownloadService.running) {
             gate.reset();
-            status = getString(R.string.monitor_paused_download);
+            publishStatus(getString(R.string.monitor_paused_download));
             return;
         }
-        Judge.Net n = Probe.network(this, 10, false);
+        Judge.Net n = probeNetwork();
         if (stopped) return;
         String time = Fmt.time(now);
         Store.MonitorRow row = new Store.MonitorRow();
         row.t = now;
         if (!n.wifi) {
             gate.reset();
-            status = getString(R.string.monitor_no_wifi, time);
+            publishStatus(getString(R.string.monitor_no_wifi, time));
             row.rssi = -127;
             row.gw = row.ext = row.loss = -1;
-            Store.addMonitor(this, row);
+            write(() -> Store.addMonitor(this, row));
             return;
         }
         if (n.invalid) {
             // The phone changed network during the check: the figures mix two networks, so record nothing.
             gate.reset();
-            status = getString(R.string.monitor_switched, time);
+            publishStatus(getString(R.string.monitor_switched, time));
             return;
         }
         List<Finding> f = Judge.network(n);
@@ -190,9 +223,9 @@ public class MonitorService extends Service {
         row.loss = n.extLoss;
         row.bad = bad;
         row.bssid = NetInfo.conn(this).bssid;
-        Store.addMonitor(this, row);
-        status = bad ? getString(R.string.monitor_bad, time, Texts.title(this, f.get(0)))
-                : getString(R.string.monitor_ok, time, Fmt.ms(n.extAvg));
+        write(() -> Store.addMonitor(this, row));
+        if (!publishStatus(bad ? getString(R.string.monitor_bad, time, Texts.title(this, f.get(0)))
+                : getString(R.string.monitor_ok, time, Fmt.ms(n.extAvg)))) return;
         if (gate.offer(bad, SystemClock.elapsedRealtime())) {
             Finding top = f.get(0);
             String title = getString(R.string.alert_title, Texts.title(this, top));
@@ -200,15 +233,40 @@ public class MonitorService extends Service {
             Notification a = Notify.builder(this, Notify.ALERT).setContentTitle(title).setContentText(Texts.detail(this, top))
                     .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true)
                     .setContentIntent(Notify.activity(this, 0, MainActivity.class)).build();
-            if (Notify.allowed(this)) Notify.manager(this).notify(Notify.ID_ALERT, a);
-            Store.addAlert(this, top.code.name(), top.score, Texts.args(top), null);
+            write(() -> Store.addAlert(this, top.code.name(), top.score, Texts.args(top), null));
+            synchronized (this) {
+                if (!stopped && Notify.allowed(this)) Notify.manager(this).notify(Notify.ID_ALERT, a);
+            }
         }
-        // Old records are cleared at most once a day, not on a random check.
+    }
+
+    /** A draining worker cannot overwrite the status or notification of a later service instance. */
+    private synchronized boolean publishStatus(String text) {
+        if (stopped) return false;
+        status = text;
+        return true;
+    }
+
+    /** Kept separate so offline/storage instrumentation need not depend on the emulator's network. */
+    protected Judge.Net probeNetwork() { return Probe.network(this, 10, false); }
+
+    private void pruneIfDue(long now) {
         long pruned = Prefs.get(this).getLong("prunedAt", 0);
         if (now - pruned > 24 * 3_600_000L || pruned > now) {
-            Store.prune(this, Prefs.keepDays(this));
+            write(() -> { Store.prune(this, Prefs.keepDays(this)); return true; });
             Prefs.get(this).edit().putLong("prunedAt", now).apply();
         }
+    }
+
+    private static final class SaveFailure extends RuntimeException {
+        SaveFailure(RuntimeException cause) { super(cause); }
+    }
+
+    private static void write(java.util.function.BooleanSupplier action) {
+        try {
+            if (action.getAsBoolean()) return;
+        } catch (RuntimeException e) { throw new SaveFailure(e); }
+        throw new SaveFailure(null);
     }
 
     private Notification ongoing(String text) {
@@ -218,7 +276,7 @@ public class MonitorService extends Service {
                 .build();
     }
 
-    @Override public void onDestroy() {
+    @Override public synchronized void onDestroy() {
         stopped = true;
         running = false;
         status = "";

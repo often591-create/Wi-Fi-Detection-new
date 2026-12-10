@@ -123,6 +123,7 @@ final class SurveyPage extends Page {
             }
             int pages = Plans.pdfPages(a, uri);
             a.runOnUiThread(() -> {
+                if (!Ui.canShow(a)) return;
                 if (pages <= 1) storePdf(uri, 0);
                 else Ui.input(a, a.getString(R.string.plan_pdf_page, pages), "1", "1", true, t -> {
                     int n;

@@ -27,6 +27,7 @@ public abstract class BaseActivity extends Activity {
     private AlertDialog permissionDialog;
     private boolean resumed;
     private int nextCode = 100;
+    private DocumentExport.State exports;
 
     protected LinearLayout frame;
 
@@ -36,6 +37,10 @@ public abstract class BaseActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Object retained = getLastNonConfigurationInstance();
+        exports = retained instanceof DocumentExport.State ? (DocumentExport.State) retained
+                : new DocumentExport.State(this, b == null ? null : b.getBundle("request.exports"));
+        exports.attach(this);
         if (b != null) {
             nextCode = b.getInt("request.next", 100);
             SparseArray<Bundle> restored = b.getSparseParcelableArray("request.documents");
@@ -56,7 +61,13 @@ public abstract class BaseActivity extends Activity {
         out.putSparseParcelableArray("request.documents", documents);
         out.putSparseParcelableArray("request.permissions", permissions);
         out.putStringArrayList("request.prompted", prompted);
+        out.putBundle("request.exports", exports.save());
+        exports.pause();
     }
+
+    @Override public Object onRetainNonConfigurationInstance() { return exports; }
+    DocumentExport.State exports() { return exports; }
+    boolean documentsPending() { return documents.size() != 0; }
 
     public void createDocument(String mime, String name, String operation, Bundle args) {
         pickDocument(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -222,14 +233,18 @@ public abstract class BaseActivity extends Activity {
         super.onPostResume();
         resumed = true;
         advancePermissions();
+        exports.resume();
     }
 
     @Override protected void onPause() {
         resumed = false;
+        exports.pause();
         super.onPause();
     }
 
     @Override protected void onDestroy() {
+        Ui.dismiss(this);
+        exports.detach(this, isChangingConfigurations());
         if (permissionDialog != null) {
             permissionDialog.dismiss();
             permissionDialog = null;

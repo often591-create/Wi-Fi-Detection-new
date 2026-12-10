@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="data_delete_recording">請先停止這筆錄製，並等候資料儲存完成後再刪除。</string>
+    <string name="data_delete_recording">這筆紀錄仍在錄製或尚未完成儲存。請先停止錄製，或在工具頁完成分析結果的儲存，再刪除紀錄。</string>
     <string name="data_record_save_failed">有量測資料無法儲存，錄製已停止。請確認可用儲存空間後再開始；先前已儲存的量測仍會保留。</string>
     <string name="data_mark_not_saved">這個測點尚未儲存。錄製可能已停止，請重新開始錄製後再新增測點。</string>
     <string name="data_mark_delete_failed">無法刪除這個測點，已重新載入儲存的測點。</string>

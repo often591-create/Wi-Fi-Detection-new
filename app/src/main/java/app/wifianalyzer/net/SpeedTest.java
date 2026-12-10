@@ -4,6 +4,7 @@ import android.net.Network;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,30 +32,55 @@ public final class SpeedTest {
         public String error;
     }
 
+    /** One validated base URL for both HTTP traffic and TCP latency measurements. */
+    static final class Endpoint {
+        final URL base;
+        final String host;
+        final int port;
+
+        Endpoint(String server) throws MalformedURLException {
+            URL url = new URL(server);
+            if (!("http".equalsIgnoreCase(url.getProtocol()) || "https".equalsIgnoreCase(url.getProtocol()))
+                    || url.getHost().isEmpty())
+                throw new MalformedURLException("Expected an HTTP(S) base URL");
+            host = url.getHost();
+            port = url.getPort() < 0 ? url.getDefaultPort() : url.getPort();
+            if (port < 1 || port > 65535) throw new MalformedURLException("Invalid server port");
+            base = url;
+        }
+
+        URL transfer(boolean upload) throws MalformedURLException {
+            String path = base.getPath(), query = base.getQuery();
+            while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+            if (!upload) query = "bytes=50000000" + (query == null || query.isEmpty() ? "" : "&" + query);
+            return new URL(base, path + (upload ? "/__up" : "/__down") + (query == null ? "" : "?" + query));
+        }
+    }
+
     public static Result run(String server, Network over, Listener l, AtomicBoolean cancel) {
         Result r = new Result();
         if (cancel.get()) return r;
-        String host;
+        Endpoint endpoint;
         try {
-            host = new URL(server).getHost();
+            endpoint = new Endpoint(server);
         } catch (Exception e) {
             r.error = "bad_server";
             return r;
         }
         l.progress(PHASE_LATENCY, 0, 0);
-        r.idleMs = latency(5, cancel, () -> NetTools.tcp(over, host, 443, 3000, false));
+        r.idleMs = latency(5, cancel, () -> NetTools.tcp(over, endpoint.host, endpoint.port, 3000, false));
         if (cancel.get()) return r;
         if (r.idleMs < 0) {
             r.error = "unreachable";
             return r;
         }
         if (cancel.get()) return r;
-        double[] down = transfer(server, over, host, false, l, cancel);
+        double[] down = transfer(endpoint, over, false, l, cancel);
         r.downMbps = down[0];
         r.downLoadedMs = down[1];
         r.bytes += (long) down[2];
         if (cancel.get()) return r;
-        double[] up = transfer(server, over, host, true, l, cancel);
+        double[] up = transfer(endpoint, over, true, l, cancel);
         r.upMbps = up[0];
         r.upLoadedMs = up[1];
         r.bytes += (long) up[2];
@@ -76,7 +102,7 @@ public final class SpeedTest {
     }
 
     /** {Mbps, median loaded latency ms, bytes moved}. */
-    private static double[] transfer(String server, Network over, String host, boolean upload, Listener l, AtomicBoolean cancel) {
+    private static double[] transfer(Endpoint endpoint, Network over, boolean upload, Listener l, AtomicBoolean cancel) {
         final AtomicLong bytes = new AtomicLong();
         final long duration = upload ? UP_MS : DOWN_MS;
         final long start = System.nanoTime();
@@ -90,7 +116,7 @@ public final class SpeedTest {
                 while (!done.get() && !cancel.get()) {
                     HttpURLConnection c = null;
                     try {
-                        URL u = new URL(server + (upload ? "/__up" : "/__down?bytes=50000000"));
+                        URL u = endpoint.transfer(upload);
                         c = (HttpURLConnection) (over == null ? u.openConnection() : over.openConnection(u));
                         open.add(c);
                         if (done.get() || cancel.get()) break;
@@ -131,7 +157,7 @@ public final class SpeedTest {
             if (elapsed >= duration) break;
             if (warmBytes < 0 && elapsed >= WARMUP_MS) { warmBytes = bytes.get(); warmTime = System.nanoTime(); }
             if (elapsed >= WARMUP_MS) {
-                long ms = NetTools.tcp(over, host, 443, 2000, false);
+                long ms = NetTools.tcp(over, endpoint.host, endpoint.port, 2000, false);
                 if (ms >= 0) loaded.add(ms);
             }
             double secs = (System.nanoTime() - start) / 1e9;

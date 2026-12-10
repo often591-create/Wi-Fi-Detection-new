@@ -45,6 +45,7 @@ final class ToolsPage extends Page {
     private volatile boolean busy;
     private int taskGeneration;
     private String shownObserve = "";
+    private boolean loadingObserve;
     private final List<View> toolButtons = new ArrayList<>();
 
     ToolsPage(MainActivity a) { super(a); }
@@ -135,16 +136,34 @@ final class ToolsPage extends Page {
     @Override void tick() {
         String w = wiredStatus();
         if (!w.equals(shownWired)) { shownWired = w; wiredText.setText(w); }
-        observe.setText(ObserveService.running ? R.string.observe_finish : R.string.observe_start);
+        boolean pending = ObserveService.hasPending(a);
+        observe.setEnabled(!ObserveService.saving);
+        observe.setText(ObserveService.saving ? R.string.observe_saving : ObserveService.running ? R.string.observe_finish
+                : pending ? R.string.observe_retry_save : R.string.observe_start);
         if (ObserveService.running) {
             show(ObserveService.live);
+        } else if (pending) {
+            show(a.getString(ObserveService.pendingDurable(a) ? R.string.observe_save_failed : R.string.observe_save_failed_memory)
+                    + "\n\n" + Texts.observeReport(a, ObserveService.pendingSummary(a)));
         } else if (shownObserve.isEmpty() || ObserveService.lastSession >= 0) {
+            if (loadingObserve) return;
+            loadingObserve = true;
+            final long completed = ObserveService.lastSession;
             new Thread(() -> {
-                List<Store.Session> s = Store.sessions(a, Store.OBSERVE, 1);
-                String text = s.isEmpty() ? a.getString(R.string.observe_none)
-                        : Fmt.dateTime(s.get(0).started) + "\n" + Texts.observeReport(a, s.get(0).summary);
-                ObserveService.lastSession = -1;
-                a.runOnUiThread(() -> show(text));
+                String result;
+                try {
+                    List<Store.Session> s = Store.sessions(a, Store.OBSERVE, 1);
+                    result = s.isEmpty() ? a.getString(R.string.observe_none)
+                            : Fmt.dateTime(s.get(0).started) + "\n" + Texts.observeReport(a, s.get(0).summary);
+                } catch (RuntimeException e) { result = a.getString(R.string.observe_load_failed); }
+                final String text = result;
+                a.runOnUiThread(() -> {
+                    loadingObserve = false;
+                    if (a.isDestroyed() || ObserveService.running || ObserveService.hasPending(a)
+                            || ObserveService.lastSession != completed) return;
+                    ObserveService.lastSession = -1;
+                    show(text);
+                });
             }).start();
         }
     }
@@ -156,8 +175,14 @@ final class ToolsPage extends Page {
     }
 
     private void toggleObserve() {
+        if (ObserveService.saving) return;
         if (ObserveService.running) {
             ObserveService.finish(a);
+            return;
+        }
+        if (ObserveService.hasPending(a)) {
+            ObserveService.retrySave(a);
+            tick();
             return;
         }
         List<String> need = new ArrayList<>();
@@ -171,7 +196,10 @@ final class ToolsPage extends Page {
             Ui.message(a, a.getString(R.string.permission_title), a.getString(R.string.why_observe));
             return;
         }
-        if (!ObserveService.running) ObserveService.start(a);
+        if (!ObserveService.running) {
+            if (ObserveService.hasPending(a)) ObserveService.retrySave(a);
+            else ObserveService.start(a);
+        }
         shownObserve = "";
     }
 
@@ -383,7 +411,7 @@ final class ToolsPage extends Page {
                     Json.put(o, "downLoaded", r.downLoadedMs);
                     Json.put(o, "upLoaded", r.upLoadedMs);
                     Json.put(o, "text", log.toString());
-                    Store.addSession(a, Store.SPEED, System.currentTimeMillis(), System.currentTimeMillis(), null, o.toString());
+                    saveResult(log, null, o);
                 }))
                 .setNegativeButton(R.string.cancel, null).show();
     }
@@ -431,8 +459,7 @@ final class ToolsPage extends Page {
                 Json.put(o, "wiredDown", wired.down);
                 Json.put(o, "wiredUp", wired.up);
                 Json.put(o, "text", log.toString());
-                Store.addSession(a, Store.SPEED, System.currentTimeMillis(), System.currentTimeMillis(),
-                        a.getString(R.string.kind_compare), o.toString());
+                saveResult(log, a.getString(R.string.kind_compare), o);
             });
         });
     }
@@ -449,6 +476,13 @@ final class ToolsPage extends Page {
                 a.getString(R.string.measure, Fmt.ms(l.extMs), Fmt.ms(l.extJitter), Fmt.pct(l.extLoss)),
                 l.down < 0 ? "-" : Fmt.mbps(l.down * 1e6), l.up < 0 ? "-" : Fmt.mbps(l.up * 1e6), Fmt.ms(l.loadedMs)));
         return l;
+    }
+
+    private void saveResult(StringBuilder log, String title, JSONObject summary) {
+        boolean saved;
+        try { saved = Store.addSession(a, Store.SPEED, System.currentTimeMillis(), System.currentTimeMillis(), title, summary.toString()) >= 0; }
+        catch (RuntimeException e) { saved = false; }
+        if (!saved) add(log, a.getString(R.string.result_not_saved));
     }
 
     // ---------- devices ----------

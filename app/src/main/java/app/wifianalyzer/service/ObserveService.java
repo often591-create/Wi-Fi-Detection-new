@@ -5,7 +5,9 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.net.TrafficStats;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import app.wifianalyzer.R;
@@ -13,6 +15,7 @@ import app.wifianalyzer.core.Analyzer;
 import app.wifianalyzer.core.Fmt;
 import app.wifianalyzer.core.Judge;
 import app.wifianalyzer.data.Json;
+import app.wifianalyzer.data.PendingObservation;
 import app.wifianalyzer.data.Prefs;
 import app.wifianalyzer.data.Store;
 import app.wifianalyzer.net.NetInfo;
@@ -29,43 +32,83 @@ public class ObserveService extends Service {
         super.attachBaseContext(app.wifianalyzer.data.Lang.wrap(base));
     }
 
-    public static final String STOP = "app.wifianalyzer.observe.STOP";
+    public static final String STOP = "app.wifianalyzer.observe.STOP", RETRY = "app.wifianalyzer.observe.RETRY";
     public static final int LIMIT_SECONDS = 600;
     public static volatile boolean running;
+    public static volatile boolean saving;
     /** Live line for the tools page. */
     public static volatile String live = "";
     /** Id of the last finished analysis session, -1 if none in this process. */
     public static volatile long lastSession = -1;
+    private static volatile ObserveService active;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean stop;
+    private boolean working;
+    private int latestStartId;
 
     public static void start(Context c) { Notify.start(c, new Intent(c, ObserveService.class)); }
 
     public static void finish(Context c) { c.startService(new Intent(c, ObserveService.class).setAction(STOP)); }
 
+    public static boolean hasPending(Context c) { return PendingObservation.get(c) != null; }
+
+    public static String pendingSummary(Context c) {
+        PendingObservation.Result r = PendingObservation.get(c);
+        return r == null ? "" : r.summary;
+    }
+
+    public static boolean pendingDurable(Context c) {
+        PendingObservation.Result r = PendingObservation.get(c);
+        return r != null && r.durable;
+    }
+
+    public static void retrySave(Context c) { Notify.start(c, new Intent(c, ObserveService.class).setAction(RETRY)); }
+
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
+        latestStartId = id;
         if (i != null && STOP.equals(i.getAction())) {
             stop = true;
-            if (!running) stopSelf();
+            if (active != null) active.stop = true;
+            if (!working) stopSelfResult(id);
             return START_NOT_STICKY;
         }
-        if (running) return START_NOT_STICKY;
+        boolean retry;
         try {
+            retry = hasPending(this);
             Notify.foreground(this, Notify.ID_OBSERVE, Notify.builder(this, Notify.OBSERVE)
-                    .setContentTitle(getString(R.string.observe_running)).setContentText(getString(R.string.observe_running_text))
+                    .setContentTitle(getString(R.string.observe_card))
+                    .setContentText(getString(retry || saving ? R.string.observe_saving : R.string.observe_running_text))
                     .setOngoing(true).setContentIntent(Notify.activity(this, 4, MainActivity.class))
                     .addAction(Notify.action(this, R.string.observe_finish, Notify.service(this, 5, ObserveService.class, STOP)))
-                    .build(), Notify.TYPE_SPECIAL | Notify.locationIfGranted(this));
+                    .build(), Notify.TYPE_SPECIAL | (retry || saving ? 0 : Notify.locationIfGranted(this)));
         } catch (RuntimeException e) {
             live = getString(R.string.observe_refused);
-            stopSelf();
+            if (!working) stopSelfResult(id);
             return START_NOT_STICKY;
         }
+        // Repeated starts must acknowledge startForegroundService, but must not create another worker.
+        if (working) return START_NOT_STICKY;
+        if (active != null && active != this && running) {
+            // An earlier instance is still draining after onDestroy. Its result must be saved first.
+            stopSelfResult(id);
+            return START_NOT_STICKY;
+        }
+        if (!retry && i != null && RETRY.equals(i.getAction())) {
+            stopSelfResult(id); // Duplicate retry after a successful save: do not start a new analysis.
+            return START_NOT_STICKY;
+        }
+        if (!Store.beginObservation()) { stopSelfResult(id); return START_NOT_STICKY; }
+        working = true;
+        active = this;
         running = true;
+        saving = retry;
         stop = false;
-        live = getString(R.string.observe_starting);
-        new Thread(this::observe, "observe").start();
+        lastSession = -1;
+        live = getString(retry ? R.string.observe_saving : R.string.observe_starting);
+        Notify.manager(this).cancel(Notify.ID_OBSERVE_DONE);
+        new Thread(retry ? this::saveAndFinish : this::observe, "observe").start();
         return START_NOT_STICKY;
     }
 
@@ -76,13 +119,14 @@ public class ObserveService extends Service {
     }
 
     private void observe() {
-        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        PowerManager.WakeLock wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifianalyzer:observe");
+        PowerManager.WakeLock wake = null;
         List<Analyzer.Sample> samples = new ArrayList<>();
         long start = SystemClock.elapsedRealtime(), lastBytes = received(), lastTime = start;
         long wall = System.currentTimeMillis();
         String target = null;
         try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifianalyzer:observe");
             wake.acquire((LIMIT_SECONDS + 30) * 1000L);
             while (!stop && SystemClock.elapsedRealtime() - start < LIMIT_SECONDS * 1000L) {
                 SystemClock.sleep(1500);
@@ -126,21 +170,56 @@ public class ObserveService extends Service {
         } catch (Exception e) {
             live = getString(R.string.observe_error, e.getClass().getSimpleName());
         } finally {
-            if (wake.isHeld()) wake.release();
+            try { if (wake != null && wake.isHeld()) wake.release(); }
+            catch (RuntimeException ignored) { } // Keep the finished summary even if wake cleanup fails.
         }
         int seconds = (int) ((SystemClock.elapsedRealtime() - start) / 1000);
-        JSONObject summary = summary(samples, seconds);
-        lastSession = Store.addSession(this, Store.OBSERVE, wall, System.currentTimeMillis(), null, summary.toString());
-        running = false;
-        live = "";
-        Notify.background(this);
-        if (Notify.allowed(this)) {
-            Notification n = Notify.builder(this, Notify.DONE).setContentTitle(getString(R.string.observe_done))
-                    .setContentText(getString(R.string.observe_done_text)).setAutoCancel(true)
-                    .setContentIntent(Notify.activity(this, 4, MainActivity.class)).build();
-            Notify.manager(this).notify(Notify.ID_OBSERVE_DONE, n);
+        try {
+            PendingObservation.retain(this, wall, System.currentTimeMillis(), summary(samples, seconds));
+            saving = true;
+            live = getString(R.string.observe_saving);
+            saveAndFinish();
+        } catch (RuntimeException e) {
+            main.post(() -> complete(-1));
         }
-        stopSelf();
+    }
+
+    private void saveAndFinish() {
+        long saved;
+        try { saved = PendingObservation.save(this); }
+        catch (RuntimeException e) { saved = -1; }
+        final long id = saved;
+        main.post(() -> complete(id));
+    }
+
+    /** Main-thread completion cannot interleave with onStartCommand and clear a newer run's state. */
+    private void complete(long id) {
+        try {
+            if (active != this) return;
+            lastSession = id;
+            live = id >= 0 ? "" : getString(pendingDurable(this)
+                    ? R.string.observe_save_failed : R.string.observe_save_failed_memory);
+            Notify.background(this);
+            if (Notify.allowed(this)) {
+                String text = id >= 0 ? getString(R.string.observe_done_text) : live;
+                Notification n = Notify.builder(this, Notify.DONE)
+                        .setContentTitle(getString(id >= 0 ? R.string.observe_done : R.string.observe_card))
+                        .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true)
+                        .setContentIntent(Notify.activity(this, 4, MainActivity.class)).build();
+                Notify.manager(this).notify(Notify.ID_OBSERVE_DONE, n);
+            }
+        } catch (RuntimeException ignored) {
+            // Notification delivery is independent of whether the result was committed.
+        } finally {
+            working = false;
+            if (active == this) {
+                Store.endObservation();
+                active = null;
+                running = false;
+                saving = false;
+            }
+            stopSelfResult(latestStartId);
+        }
     }
 
     /** Language-free summary: findings by code plus the key numbers. */
@@ -171,6 +250,7 @@ public class ObserveService extends Service {
 
     @Override public void onDestroy() {
         stop = true;
+        Notify.background(this);
         super.onDestroy();
     }
 }

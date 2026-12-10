@@ -75,7 +75,7 @@ public class MathTest {
         assertEquals("n28", CellMath.nrBands(CellMath.nrMhz(152690)));
         assertEquals(0, CellMath.rsrpLevel(-75));
         assertEquals(4, CellMath.rssiLevel(-90));
-        assertEquals(12.5, CellMath.sinrDb(125), 1e-9);
+        assertEquals(12.5, CellMath.sinrDb(125, 29), 1e-9);
     }
 
     @Test public void ping() {

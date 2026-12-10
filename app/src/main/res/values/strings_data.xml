@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="data_delete_recording">Stop this recording and wait for it to finish saving before deleting it.</string>
+    <string name="data_delete_recording">This record is still recording or saving. Stop recording, or finish saving the analysis on the Tools page, before deleting it.</string>
     <string name="data_record_save_failed">Recording stopped because a measurement could not be saved. Check the available storage space before starting again. Previously saved measurements are kept.</string>
     <string name="data_mark_not_saved">This point was not saved. The recording may have stopped; start recording again before adding a point.</string>
     <string name="data_mark_delete_failed">The point could not be deleted. The saved points have been reloaded.</string>

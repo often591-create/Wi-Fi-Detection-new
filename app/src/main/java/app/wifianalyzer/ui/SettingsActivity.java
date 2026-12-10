@@ -15,6 +15,8 @@ import app.wifianalyzer.service.RecordService;
 /** Test targets, privacy, retention, and backup / restore. */
 public class SettingsActivity extends BaseActivity {
     private TextView targets, dns, speed, keep, report, calib;
+    private Thread calibrationWorker;
+    private volatile int calibrationGeneration;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -72,7 +74,7 @@ public class SettingsActivity extends BaseActivity {
         cal.addView(Ui.pair(this, Ui.button(this, getString(R.string.calib_measure), v -> calibrate()),
                 Ui.button(this, getString(R.string.calib_manual), v -> Ui.input(this, getString(R.string.calib_manual),
                         getString(R.string.calib_manual_hint), String.valueOf(Prefs.calibration(this)), Ui.DECIMAL,
-                        x -> setCalibration((int) Math.round(number(x)))))));
+                        this::manualCalibration))));
         cal.addView(Ui.button(this, getString(R.string.calib_clear), v -> setCalibration(0)));
 
         LinearLayout p = Ui.card(page, getString(R.string.set_privacy));
@@ -126,30 +128,53 @@ public class SettingsActivity extends BaseActivity {
         refresh();
     }
 
+    private void manualCalibration(String text) {
+        double db = number(text);
+        // Validate before rounding/casting: NaN becomes zero and huge values can wrap an int.
+        if (!Double.isFinite(db) || db < -20 || db > 20) {
+            Ui.message(this, getString(R.string.calib_card), getString(R.string.calib_range));
+            return;
+        }
+        setCalibration((int) Math.round(db));
+    }
+
     /** Reads this phone for about 6 s next to a reference device, then offers the difference as the calibration. */
     private void calibrate() {
         Ui.input(this, getString(R.string.calib_measure), getString(R.string.calib_reference_hint), null, Ui.DECIMAL, t -> {
             final double ref = number(t);
             if (Double.isNaN(ref) || ref > -10 || ref < -110) { Ui.message(this, getString(R.string.calib_card), getString(R.string.calib_bad_reference)); return; }
             calib.setText(R.string.calib_measuring);
-            new Thread(() -> {
+            final int generation = ++calibrationGeneration;
+            if (calibrationWorker != null) calibrationWorker.interrupt();
+            calibrationWorker = new Thread(() -> {
                 int sum = 0, n = 0;
                 for (int i = 0; i < 8; i++) {
+                    if (generation != calibrationGeneration || Thread.currentThread().isInterrupted()) return;
                     app.wifianalyzer.net.NetInfo.Conn k = app.wifianalyzer.net.NetInfo.conn(this);
                     if (k.connected && k.rssi > -127) { sum += k.rssi; n++; }
-                    android.os.SystemClock.sleep(750);
+                    try { Thread.sleep(750); } catch (InterruptedException e) { return; }
                 }
                 final int count = n;
                 final double mine = n == 0 ? Double.NaN : sum / (double) n;
                 runOnUiThread(() -> {
+                    if (generation != calibrationGeneration || !Ui.canShow(this)) return;
+                    calibrationWorker = null;
                     refresh();
                     if (count < 4) { Ui.message(this, getString(R.string.calib_card), getString(R.string.calib_no_wifi)); return; }
                     final int db = (int) Math.round(ref - mine);
                     Ui.confirm(this, getString(R.string.calib_result, Math.round(mine), Math.round(ref), (db > 0 ? "+" : "") + db),
                             getString(R.string.calib_apply), () -> setCalibration(db));
                 });
-            }).start();
+            }, "calibrate-signal");
+            calibrationWorker.start();
         });
+    }
+
+    @Override protected void onDestroy() {
+        calibrationGeneration++;
+        if (calibrationWorker != null) calibrationWorker.interrupt();
+        calibrationWorker = null;
+        super.onDestroy();
     }
 
     private void refresh() {
@@ -181,6 +206,10 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void restore() {
+        if (app.wifianalyzer.service.ObserveService.running || app.wifianalyzer.service.ObserveService.hasPending(this)) {
+            Ui.message(this, getString(R.string.backup_restore), getString(R.string.restore_stop_observe));
+            return;
+        }
         if (RecordService.running) {
             Ui.message(this, getString(R.string.backup_restore), getString(R.string.restore_stop_record));
             return;
@@ -205,6 +234,10 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void restoreFrom(android.net.Uri uri) {
+            if (app.wifianalyzer.service.ObserveService.running || app.wifianalyzer.service.ObserveService.hasPending(this)) {
+                Ui.message(this, getString(R.string.backup_restore), getString(R.string.restore_stop_observe));
+                return;
+            }
             // Recording may have started in another screen while the picker was open.
             if (RecordService.running) {
                 Ui.message(this, getString(R.string.backup_restore), getString(R.string.restore_stop_record));

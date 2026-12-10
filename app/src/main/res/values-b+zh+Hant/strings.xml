@@ -452,9 +452,9 @@
     <string name="dl_cancelled">已取消，未完成的檔案已刪除</string>
     <string name="dl_timeout">已達系統每天 6 小時的背景下載上限，已暫停。打開 App 按「繼續」即可續傳。</string>
     <string name="dl_waiting">網路中斷，等待恢復後自動續傳…</string>
-    <string name="dl_gave_up">網路 30 分鐘沒有恢復，已暫停。可點「繼續」</string>
+    <string name="dl_gave_up">30 分鐘內仍無法恢復下載，已暫停。可點「繼續」重試。</string>
     <string name="dl_need_space">儲存空間不足，還需要 %1$s</string>
-    <string name="dl_hash_bad">檔案驗證失敗：SHA-256 不符（實際 %1$s），檔案可能損壞或被竄改</string>
+    <string name="dl_hash_bad">檔案驗證失敗：SHA-256 不符（實際 %1$s）。請點「重新下載」，從頭下載檔案。</string>
     <string name="dl_hash_ok">，SHA-256 驗證通過</string>
     <string name="dl_done">下載完成：%1$s（%2$s）</string>
     <string name="dl_paused">已暫停</string>

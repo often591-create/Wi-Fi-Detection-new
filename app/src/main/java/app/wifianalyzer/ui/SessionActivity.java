@@ -222,24 +222,39 @@ public class SessionActivity extends BaseActivity {
     }
 
     private void exportCsv() {
-        StringBuilder b = new StringBuilder();
-        if (s.kind.equals(Store.WIFI)) {
-            b.append(Csv.line("time", "rssi_dbm", "link_mbps", "freq_mhz", "channel", "bssid", "ssid", "mark", "plan_x", "plan_y"));
-            for (Store.WifiRow r : wifi)
-                b.append(Csv.line(Fmt.iso(r.t), r.rssi <= -127 ? "" : r.rssi, r.link < 0 ? "" : r.link, r.freq <= 0 ? "" : r.freq,
-                        r.freq <= 0 ? "" : WifiMath.channel(r.freq), r.bssid, r.ssid, r.mark == null ? "" : r.mark,
-                        r.x < 0 ? "" : String.format(Locale.US, "%.4f", r.x), r.y < 0 ? "" : String.format(Locale.US, "%.4f", r.y)));
-        } else {
-            b.append(Csv.line("time", "type", "rsrp", "rsrq", "sinr", "pci", "channel", "band", "cell", "tac_lac", "plmn", "lat", "lon", "mark"));
-            for (Store.CellRow r : cell)
-                b.append(Csv.line(Fmt.iso(r.t), r.type, r.rsrp == Integer.MAX_VALUE ? "" : r.rsrp, r.rsrq == Integer.MAX_VALUE ? "" : r.rsrq,
-                        Double.isNaN(r.sinr) ? "" : Fmt.one(r.sinr), r.pci < 0 ? "" : r.pci, r.channel < 0 ? "" : r.channel, r.band,
-                        r.cell, r.area < 0 ? "" : r.area, r.plmn, Double.isNaN(r.lat) ? "" : String.format(Locale.US, "%.6f", r.lat),
-                        Double.isNaN(r.lon) ? "" : String.format(Locale.US, "%.6f", r.lon), r.mark == null ? "" : r.mark));
-        }
-        final String body = b.toString();
-        DocumentExport.text(this, "text/csv", s.kind + "-" + Fmt.fileStamp(s.started) + ".csv",
-                R.string.export_csv, body, true);
+        Store.Session session = s;
+        List<Store.WifiRow> wifiSnapshot = new ArrayList<>(wifi);
+        List<Store.CellRow> cellSnapshot = new ArrayList<>(cell);
+        android.content.Context context = getApplicationContext();
+        DocumentExport.prepare(this, "text/csv", session.kind + "-" + Fmt.fileStamp(session.started) + ".csv",
+                R.string.export_csv, uri -> writeCsv(context, uri, session.kind, wifiSnapshot, cellSnapshot));
+    }
+
+    /** Streams rows on the export worker; large histories never build a second full CSV in memory or on the UI thread. */
+    static boolean writeCsv(android.content.Context context, android.net.Uri uri, String kind,
+                            List<Store.WifiRow> wifi, List<Store.CellRow> cell) {
+        try (java.io.OutputStream stream = context.getContentResolver().openOutputStream(uri, "wt")) {
+            if (stream == null) return false;
+            try (java.io.BufferedWriter out = new java.io.BufferedWriter(new java.io.OutputStreamWriter(stream,
+                    java.nio.charset.StandardCharsets.UTF_8))) {
+                out.write('\ufeff');
+                if (Store.WIFI.equals(kind)) {
+                    out.write(Csv.line("time", "rssi_dbm", "link_mbps", "freq_mhz", "channel", "bssid", "ssid", "mark", "plan_x", "plan_y"));
+                    for (Store.WifiRow r : wifi)
+                        out.write(Csv.line(Fmt.iso(r.t), r.rssi <= -127 ? "" : r.rssi, r.link < 0 ? "" : r.link, r.freq <= 0 ? "" : r.freq,
+                                r.freq <= 0 ? "" : WifiMath.channel(r.freq), r.bssid, r.ssid, r.mark == null ? "" : r.mark,
+                                r.x < 0 ? "" : String.format(Locale.US, "%.4f", r.x), r.y < 0 ? "" : String.format(Locale.US, "%.4f", r.y)));
+                } else {
+                    out.write(Csv.line("time", "type", "rsrp", "rsrq", "sinr", "pci", "channel", "band", "cell", "tac_lac", "plmn", "lat", "lon", "mark"));
+                    for (Store.CellRow r : cell)
+                        out.write(Csv.line(Fmt.iso(r.t), r.type, r.rsrp == Integer.MAX_VALUE ? "" : r.rsrp, r.rsrq == Integer.MAX_VALUE ? "" : r.rsrq,
+                                Double.isNaN(r.sinr) ? "" : Fmt.one(r.sinr), r.pci < 0 ? "" : r.pci, r.channel < 0 ? "" : r.channel, r.band,
+                                r.cell, r.area < 0 ? "" : r.area, r.plmn, Double.isNaN(r.lat) ? "" : String.format(Locale.US, "%.6f", r.lat),
+                                Double.isNaN(r.lon) ? "" : String.format(Locale.US, "%.6f", r.lon), r.mark == null ? "" : r.mark));
+                }
+            }
+            return true;
+        } catch (java.io.IOException | RuntimeException e) { return false; }
     }
 
     private Bitmap chartBitmap() {

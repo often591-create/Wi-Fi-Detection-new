@@ -275,8 +275,13 @@ final class HomePage extends Page {
         Json.put(summary, "score", score);
         Json.put(summary, "findings", Json.findings(f));
         Json.put(summary, "text", report);
-        new Thread(() -> Store.addSession(a, Store.DIAGNOSE, System.currentTimeMillis(), System.currentTimeMillis(),
-                null, summary.toString())).start();
+        new Thread(() -> {
+            boolean saved;
+            try { saved = Store.addSession(a, Store.DIAGNOSE, System.currentTimeMillis(), System.currentTimeMillis(),
+                    null, summary.toString()) >= 0; }
+            catch (RuntimeException e) { saved = false; }
+            if (!saved) a.runOnUiThread(() -> Ui.message(a, a.getString(R.string.diagnose), a.getString(R.string.result_not_saved)));
+        }, "save-diagnosis").start();
         results.setAlpha(0);
         results.animate().alpha(1).setDuration(250);
         done();

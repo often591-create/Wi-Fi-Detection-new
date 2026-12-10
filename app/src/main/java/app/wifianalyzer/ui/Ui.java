@@ -26,6 +26,7 @@ import app.wifianalyzer.R;
 /** The app's small widget kit: every screen is built from these, so look and spacing stay consistent. */
 public final class Ui {
     private Ui() { }
+    private static final java.util.Map<Activity, java.util.List<AlertDialog>> dialogs = new java.util.IdentityHashMap<>();
 
     public interface Text { void done(String value); }
 
@@ -156,14 +157,15 @@ public final class Ui {
     }
 
     public static void message(Context c, CharSequence title, CharSequence body) {
-        if (c instanceof Activity && ((Activity) c).isFinishing()) return;
-        new AlertDialog.Builder(c).setTitle(title).setMessage(body).setPositiveButton(R.string.ok, null).show();
+        if (!canShow(c)) return;
+        showDialog(c, new AlertDialog.Builder(c).setTitle(title).setMessage(body).setPositiveButton(R.string.ok, null).create());
     }
 
     public static void confirm(Context c, CharSequence message, CharSequence action, final Runnable yes) {
-        new AlertDialog.Builder(c).setMessage(message)
+        if (!canShow(c)) return;
+        showDialog(c, new AlertDialog.Builder(c).setMessage(message)
                 .setPositiveButton(action, (DialogInterface d, int w) -> yes.run())
-                .setNegativeButton(R.string.cancel, null).show();
+                .setNegativeButton(R.string.cancel, null).create());
     }
 
     public static void input(Context c, CharSequence title, CharSequence hint, String initial, boolean number, final Text done) {
@@ -174,6 +176,7 @@ public final class Ui {
     public static final int DECIMAL = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED;
 
     public static void input(Context c, CharSequence title, CharSequence hint, String initial, int type, final Text done) {
+        if (!canShow(c)) return;
         final EditText e = new EditText(c);
         e.setHint(hint);
         e.setSingleLine(true);
@@ -183,9 +186,47 @@ public final class Ui {
         int p = dp(c, 20);
         box.setPadding(p, dp(c, 8), p, 0);
         box.addView(e);
-        new AlertDialog.Builder(c).setTitle(title).setView(box)
+        showDialog(c, new AlertDialog.Builder(c).setTitle(title).setView(box)
                 .setPositiveButton(R.string.ok, (DialogInterface d, int w) -> done.done(e.getText().toString().trim()))
-                .setNegativeButton(R.string.cancel, null).show();
+                .setNegativeButton(R.string.cancel, null).create());
+    }
+
+    /** A delayed result must never add a window to an Activity destroyed by rotation or Back. */
+    static boolean canShow(Context context) {
+        Activity activity = activity(context);
+        return activity == null || !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+    private static Activity activity(Context context) {
+        Context c = context;
+        while (c instanceof android.content.ContextWrapper) {
+            if (c instanceof Activity) return (Activity) c;
+            Context base = ((android.content.ContextWrapper) c).getBaseContext();
+            if (base == c) break;
+            c = base;
+        }
+        return null;
+    }
+
+    private static void showDialog(Context context, AlertDialog dialog) {
+        Activity activity = activity(context);
+        if (activity != null) {
+            java.util.List<AlertDialog> owned = dialogs.get(activity);
+            if (owned == null) { owned = new java.util.ArrayList<>(); dialogs.put(activity, owned); }
+            owned.add(dialog);
+            dialog.setOnDismissListener(d -> {
+                java.util.List<AlertDialog> active = dialogs.get(activity);
+                if (active == null) return;
+                active.remove(dialog);
+                if (active.isEmpty()) dialogs.remove(activity);
+            });
+        }
+        dialog.show();
+    }
+
+    static void dismiss(Activity activity) {
+        java.util.List<AlertDialog> owned = dialogs.remove(activity);
+        if (owned != null) for (AlertDialog dialog : owned) dialog.dismiss();
     }
 
     /** Keeps content clear of the status and navigation bars (edge-to-edge is enforced from Android 15). */
