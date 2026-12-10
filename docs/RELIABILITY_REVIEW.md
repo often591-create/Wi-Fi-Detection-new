@@ -21,6 +21,8 @@
 | 使用中分析 | 分別統計有效路由器／外網測量；缺測與取樣太短不顯示正常；完整的丟包測量仍可產生異常結論。 | `AnalyzerTest`、`ReportTextTest` |
 | 漫遊文字 | 只有一次離線取樣時顯示持續時間未知，不虛構至少一秒。 | `ReportTextTest`、既有 roaming 測試 |
 | 改善前後報告 | 只有共同量測區域或可靠配對測點能形成改善結論。未配對整體統計僅作描述；不同圖面分開繪製。 | `CoverageTest`、既有 PDF 裝置測試 |
+| 場勘摘要與推估語意 | 只有有效標記點時，明確列出標記數與缺少連續取樣，不誤稱完全沒有資料；訊號覆蓋達標與建議安裝位置不直接保證通話或回傳品質。 | `ReportTextTest`、實際 PDF 與畫面檢查 |
+| 圖面標籤 | 文字依可用空間避開測點、建議節點、其他標籤與比例尺；名稱過長時保留訊號數值。實際量測與建議位置不變。極密集圖面仍可能沒有完全無重疊的位置。 | 既有 PDF 與場勘畫面產物的視覺檢查 |
 | 掃描新鮮度 | 重讀快取不會更新觀測時間；沿用每個 ScanResult 的原始時間。 | `ScanFreshnessTest` |
 | TCP 與 DNS | 顯示實際探測次數及 TCP 方法；指定 Network 時，同一 Network 負責 DNS、閘道與外網探測。雙網路同 private gateway 不可借用預設介面的 ICMP 結果；指定網路的閘道無 TCP 回應時保留未知。 | `TcpMeasurementsTest`、`GatewayMeasurementsTest`、網路實機驗收 |
 | Android 8 基地台 | 舊 API 的 MCC/MNC 與 operator 正確比對，包含前導零與 unavailable，避免排除正確 SIM 的 serving cell。 | `CellReaderPlmnTest` |
@@ -40,6 +42,10 @@
 GitHub Actions 會在 API 26、28、31、34、36 執行所有 instrumentation 測試，再跑既有繁中畫面案例；任何建置、測試或應用程式 crash 都使 gate 失敗。只有 `main` 全部通過且有既有簽章設定時才發布。
 
 實際通過數字、執行 SHA 與工作流程連結以本次 PR 的驗證紀錄為準；新增測試的存在不等於已通過。
+
+## 訊號覆蓋與效能的區別
+
+保留既有 -67 dBm 場勘覆蓋目標及 -62 dBm 候選位置演算法，並修正文案的推論界線。訊號強度達標並不能單獨證明通話順暢或回傳穩定；干擾、訊噪比、容量、延遲及丟包仍須量測。Cisco 的[場勘指引](https://www.cisco.com/c/en/us/support/docs/wireless/5500-series-wireless-controllers/116057-site-survey-guidelines-wlan-00.html)同時要求檢查訊號強度、SNR、覆蓋重疊與終端能力，不能把單一 RSSI 門檻當作完整的效能驗收。
 
 ## 實機驗收仍需覆蓋
 

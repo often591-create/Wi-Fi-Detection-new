@@ -155,11 +155,11 @@ public class SessionActivity extends BaseActivity {
             if (v <= -72) weak++;
         }
         LinearLayout st = Ui.card(page, getString(R.string.stats));
-        summaryText = n == 0 ? getString(R.string.pdf_no_samples)
+        summaryText = n == 0 ? Texts.surveyNoSamples(this, marks)
                 : getString(R.string.pdf_summary, n, lo, Math.round(sum / (double) n), hi, Math.round(weak * 100.0 / n), marks.size(),
                 roaming.events().size());
         st.addView(Ui.body(this, summaryText));
-        chart = new LineChart(this).scale(-100, -20, 20).emptyText(getString(R.string.pdf_no_samples));
+        chart = new LineChart(this).scale(-100, -20, 20).emptyText(getString(R.string.pdf_no_continuous_samples));
         chart.set(values, -127);
         st.addView(chart, Ui.match(Ui.dp(this, 170)));
         if (!marks.isEmpty()) {

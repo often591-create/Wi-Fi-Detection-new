@@ -8,6 +8,7 @@ import app.wifianalyzer.core.Finding;
 import app.wifianalyzer.core.Fmt;
 import app.wifianalyzer.core.Security;
 import app.wifianalyzer.data.Json;
+import app.wifianalyzer.data.Store;
 import java.util.List;
 import org.json.JSONObject;
 
@@ -209,6 +210,24 @@ public final class Texts {
             b.append('\n').append(c.getString(R.string.observe_signal, n(o.optDouble("rssiMin")), n(o.optDouble("rssiMax"))));
         if (o.optInt("roams") > 0) b.append('\n').append(c.getString(R.string.observe_roams, o.optInt("roams")));
         return b.toString();
+    }
+
+    private static int validMarks(List<Store.WifiRow> rows) {
+        int count = 0;
+        for (Store.WifiRow row : rows) if (row.mark != null && row.rssi > -127) count++;
+        return count;
+    }
+
+    /** Marks remain valid survey measurements when there are no valid continuous samples. */
+    static String surveyNoSamples(Context c, List<Store.WifiRow> marks) {
+        int count = validMarks(marks);
+        return count > 0 ? c.getString(R.string.pdf_marks_only, count) : c.getString(R.string.pdf_no_samples);
+    }
+
+    /** Used only after checking the marks for weak signal; it makes no claim about unobserved time. */
+    static String surveyAdviceNoSamples(Context c, List<Store.WifiRow> marks) {
+        int count = validMarks(marks);
+        return count > 0 ? c.getString(R.string.pdf_advice_marks_only, count) : c.getString(R.string.pdf_advice_no_data);
     }
 
     /** One line per router switch. A disconnected sample is shown as a minimum outage; otherwise only the sample spacing is known. */

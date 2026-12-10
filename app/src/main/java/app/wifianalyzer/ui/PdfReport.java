@@ -153,7 +153,7 @@ final class PdfReport {
         }
     }
 
-    /** Signal at or above this is good enough for video calls; the report's pass mark. */
+    /** Signal coverage planning target; not a guarantee of application performance. */
     static final int TARGET = Coverage.TARGET;
 
     private Bitmap heatmap(Bitmap plan, List<Idw.Point> pts, List<String> names, double widthM, List<Coverage.Zone> zones) {
@@ -466,7 +466,7 @@ final class PdfReport {
             if (v <= -72) weak++;
         }
         para(c.getString(R.string.pdf_summary_title), 13, true);
-        para(n == 0 ? c.getString(R.string.pdf_no_samples) : c.getString(R.string.pdf_summary, n, lo, Math.round(sum / (double) n), hi,
+        para(n == 0 ? Texts.surveyNoSamples(c, marks) : c.getString(R.string.pdf_summary, n, lo, Math.round(sum / (double) n), hi,
                 Math.round(weak * 100.0 / n), marks.size(), roaming.events().size()), 10, false);
         if (chart != null) image(chart, 160);
 
@@ -517,10 +517,10 @@ final class PdfReport {
         for (Roaming.Event e : roaming.events())
             if (e.downMs >= 3000) { issues++; adv.append("• ").append(c.getString(R.string.pdf_slow_roam)).append('\n'); break; }
         if (issues == 0) {
-            // Never claim "no changes needed" on evidence we do not have: without samples
-            // nothing can be judged, and without marked locations only the overall share was checked.
+            // Marks can describe locations without continuous samples, but cannot establish time statistics.
+            // With no valid measurements nothing can be judged; without marks only the overall share was checked.
             int weakPct = n == 0 ? 0 : (int) Math.round(weak * 100.0 / n);
-            String line = n == 0 ? c.getString(R.string.pdf_advice_no_data)
+            String line = n == 0 ? Texts.surveyAdviceNoSamples(c, marks)
                     : marks.isEmpty() ? c.getString(R.string.pdf_advice_no_marks, weakPct)
                     : c.getString(R.string.pdf_all_good);
             adv.append("• ").append(line).append('\n');

@@ -2,12 +2,16 @@ package app.wifianalyzer.ui;
 
 import static org.junit.Assert.*;
 import android.content.Context;
+import android.content.Intent;
+import android.os.SystemClock;
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import app.wifianalyzer.R;
 import app.wifianalyzer.core.Analyzer;
 import app.wifianalyzer.core.Roaming;
 import app.wifianalyzer.data.Json;
+import app.wifianalyzer.data.Store;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONObject;
@@ -72,6 +76,67 @@ public class ReportTextTest {
         assertEquals(0, event.downMs);
         assertEquals(context.getString(R.string.roam_line_unknown, app.wifianalyzer.core.Fmt.time(event.time),
                 event.from, event.to, event.rssiBefore, event.rssiAfter), Texts.roam(context, event));
+    }
+
+    @Test public void markedOnlySurveyTextCountsValidMarksWithoutClaimingContinuousEvidence() {
+        List<Store.WifiRow> rows = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            Store.WifiRow row = new Store.WifiRow();
+            row.mark = "Point " + i;
+            row.rssi = -50;
+            rows.add(row);
+        }
+        Store.WifiRow unavailable = new Store.WifiRow();
+        unavailable.mark = "Unavailable";
+        unavailable.rssi = -127;
+        rows.add(unavailable);
+        assertEquals(context.getString(R.string.pdf_marks_only, 7), Texts.surveyNoSamples(context, rows));
+        assertEquals(context.getString(R.string.pdf_advice_marks_only, 7), Texts.surveyAdviceNoSamples(context, rows));
+        rows.clear();
+        rows.add(unavailable);
+        assertEquals(context.getString(R.string.pdf_no_samples), Texts.surveyNoSamples(context, rows));
+        assertEquals(context.getString(R.string.pdf_advice_no_data), Texts.surveyAdviceNoSamples(context, rows));
+    }
+
+    @Test public void markedOnlySessionKeepsMarksOutOfContinuousStatistics() {
+        long id = Store.newSession(context, Store.WIFI, "Marked-only summary regression", "", null);
+        assertTrue(id > 0);
+        try {
+            for (int i = 0; i < 8; i++) {
+                Store.WifiRow row = new Store.WifiRow();
+                row.t = 1000 + i;
+                row.mark = "Point " + i;
+                row.rssi = i < 7 ? -50 : -127;
+                assertTrue(Store.addWifi(context, id, row) > 0);
+            }
+            Store.endSession(context, id, null);
+            assertSessionSummary(id, R.string.pdf_marks_only, 7);
+
+            // Adding real continuous samples changes their statistics only; marks stay out of the denominator.
+            for (int rssi : new int[]{-90, -60}) {
+                Store.WifiRow row = new Store.WifiRow();
+                row.t = 3000 + rssi;
+                row.rssi = rssi;
+                assertTrue(Store.addWifi(context, id, row) > 0);
+            }
+            assertSessionSummary(id, R.string.pdf_summary, 2, -90, -75, -60, 50, 8, 0);
+        } finally {
+            Store.deleteSession(context, id);
+        }
+    }
+
+    private void assertSessionSummary(long id, int textId, Object... args) {
+        Intent intent = new Intent(context, SessionActivity.class).putExtra(SessionActivity.ID, id);
+        try (ActivityScenario<SessionActivity> scenario = ActivityScenario.launch(intent)) {
+            boolean[] found = {false};
+            long deadline = SystemClock.elapsedRealtime() + 10_000;
+            while (!found[0] && SystemClock.elapsedRealtime() < deadline) {
+                scenario.onActivity(activity -> found[0] = DeviceTest.find(activity.getWindow().getDecorView(),
+                        activity.getString(textId, args)) != null);
+                if (!found[0]) SystemClock.sleep(25);
+            }
+            assertTrue("Session summary did not reflect its actual sample types", found[0]);
+        }
     }
 
     @Test public void storedTcpFindingsKeepTheConnectionFailureLabel() {

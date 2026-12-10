@@ -496,8 +496,11 @@
     <!-- PDF -->
     <string name="pdf_title">Wi-Fi 場勘報告</string>
     <string name="pdf_summary_title">摘要</string>
-    <string name="pdf_summary">%1$d 筆量測　最低 %2$d／平均 %3$d／最高 %4$d dBm\n%5$d%% 的時間低於 -72 dBm（偏弱）　標記點 %6$d 個　切換路由器 %7$d 次</string>
+    <string name="pdf_summary">%1$d 筆連續取樣　最低 %2$d／平均 %3$d／最高 %4$d dBm\n%5$d%% 的取樣低於 -72 dBm（偏弱）　標記點 %6$d 個　切換路由器 %7$d 次</string>
     <string name="pdf_no_samples">沒有有效的量測資料</string>
+    <string name="pdf_marks_only">%1$d 個有效標記點；沒有有效的連續取樣，無法計算連續統計。</string>
+    <string name="pdf_no_continuous_samples">沒有有效的連續取樣</string>
+    <string name="pdf_advice_marks_only">%1$d 個有效標記點未見明顯弱訊號；沒有連續取樣，無法判斷弱訊號持續時間或漫遊情況。</string>
     <string name="pdf_heatmap_title">訊號分布</string>
     <string name="pdf_heatmap_note">分布圖是依標記點以距離加權推估，離標記點越遠越不準；沒有上色的地方是離量測點太遠、無法推估。</string>
     <string name="pdf_points_title">各點量測結果</string>
@@ -513,11 +516,11 @@
     <string name="pdf_roaming_title">切換路由器／Mesh 節點</string>
     <string name="pdf_advice_title">建議</string>
     <string name="pdf_weak_point">「%1$s」訊號 %2$d dBm 偏弱：可在附近加 Mesh 節點，或調整路由器位置與天線方向。</string>
-    <string name="pdf_weak_overall">超過 3 成時間訊號偏弱：建議增加 Mesh 節點，或把路由器移到住家／辦公室中央、離地 1 公尺以上。</string>
+    <string name="pdf_weak_overall">超過 3 成連續取樣的訊號偏弱：可考慮增加 Mesh 節點，或把路由器移到住家／辦公室中央、離地 1 公尺以上。</string>
     <string name="pdf_slow_roam">切換節點時至少斷線 3 秒：節點間距可能過大，或未開啟快速漫遊（802.11k/v/r）。</string>
-    <string name="pdf_all_good">各點訊號都在可用範圍內，不需要調整。</string>
+    <string name="pdf_all_good">各標記點未見明顯弱訊號；實際使用品質仍需確認速度、延遲與干擾。</string>
     <string name="pdf_advice_no_data">沒有有效的量測資料，無法給建議。請亮著螢幕重新走一遍。</string>
-    <string name="pdf_advice_no_marks">這次沒有標記任何位置，只能檢查整體數字：訊號偏弱的時間占 %1$d%%，在可用範圍內。想知道各房間的情況，請在重要位置做標記。</string>
+    <string name="pdf_advice_no_marks">這次沒有標記位置。連續取樣中訊號偏弱占 %1$d%%；請在重要位置做標記，才能提供各房間的建議。</string>
     <string name="pdf_scale">評級：極佳 ≥ -50、良好 -51～-60、普通 -61～-70、偏弱 -71～-80、很差 ≤ -81 dBm。視訊會議與遊戲建議 -67 dBm 以上。</string>
     <string name="pdf_footer">WiFi分析 %1$s　第 %2$d 頁</string>
 
@@ -637,7 +640,7 @@
         <item>評級</item>
     </string-array>
     <string name="pdf_overall">整體達標率 %1$d%%，評級：%2$s</string>
-    <string name="pdf_target_note">達標＝標記點訊號 ≥ -67 dBm，可順暢視訊會議與網路電話。評級：A＝九成以上達標，B＝七成五以上，C＝五成以上，其餘為 D。</string>
+    <string name="pdf_target_note">達標＝標記點訊號 ≥ -67 dBm，僅作訊號覆蓋目標；實際通話品質仍受干擾、容量、延遲與丟包影響。評級：A＝九成以上達標，B＝七成五以上，C＝五成以上，其餘為 D。</string>
     <string name="pdf_top_issues">最需要改善的位置</string>
     <string name="grade_a">A 優良</string>
     <string name="grade_b">B 良好</string>
@@ -682,9 +685,9 @@
     <string name="pdf_area_of">（量測範圍約 %1$d m²）</string>
     <string name="pdf_zones_title">弱區與建議位置</string>
     <string name="pdf_zone">弱區 %1$s：%2$s，最弱 %3$d dBm。</string>
-    <string name="pdf_node">建議在圖上「建議%1$s」附近加一台 Mesh 節點或無線基地台（AP），該處推估訊號 %2$s dBm，新節點仍能和主機穩定連線%3$s。</string>
+    <string name="pdf_node">圖上「建議%1$s」附近可列為候選安裝點，該處推估訊號 %2$s dBm%3$s。安裝後仍須實測回傳連線與實際效能。</string>
     <string name="pdf_node_far">；離最近的強訊號處約 %1$s m</string>
-    <string name="pdf_zones_note">建議位置的推法：從最近的強訊號處往弱區走，選在推估訊號仍有 -62 dBm 以上的最遠處，讓新節點本身也收得好。推估不知道牆壁、樓板與家具的材質，裝好後請用「改善後再量一次」確認。</string>
+    <string name="pdf_zones_note">建議位置：從最近的強訊號處往弱區走，選擇推估訊號仍有 -62 dBm 以上的最遠位置。推估未納入牆壁、樓板與家具材質；安裝後請用「改善後再量一次」確認。</string>
     <string name="pdf_compare_title">Wi-Fi 改善前後對照報告</string>
     <string name="pdf_compare_meta">客戶／專案：%1$s\n樓層／區域：%2$s\n改善前：%3$s　%4$s\n改善後：%5$s　%6$s\n量測人員：%7$s\n公司：%8$s\n聯絡方式：%9$s</string>
     <string name="pdf_compare_devices">兩次量測用的手機或校正值不同，數值已各自套用校正；未校正的手機之間可能相差 5–10 dB，比較時請留意。</string>
@@ -705,7 +708,7 @@
     <string name="cmp_verdict_worse">達標比例由 %1$s 降到 %2$s，改善後反而變差，請檢查新設備的位置與設定。</string>
     <string name="cmp_verdict_same">前後差異不大（改善後達標 %1$s）。</string>
     <string name="cmp_verdict_none">沒有共同量測範圍或可靠的配對量測點，無法判定是否改善。</string>
-    <string name="cmp_area_note">推估達標面積只計算兩次都有量到的範圍，不會因為改善後多量了幾個點而灌水。達標＝推估訊號 ≥ -67 dBm，可順暢視訊會議與網路電話。</string>
+    <string name="cmp_area_note">推估達標面積只比較兩次都有量到的範圍。達標＝推估訊號 ≥ -67 dBm，代表訊號覆蓋目標，不能單獨保證通話品質。</string>
     <string name="cmp_before_map">改善前</string>
     <string name="cmp_after_map">改善後</string>
     <string name="cmp_points_title">同一位置前後比較</string>
