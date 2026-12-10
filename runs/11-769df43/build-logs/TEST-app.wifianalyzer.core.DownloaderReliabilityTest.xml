@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.DownloaderReliabilityTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-10T22:09:37.724Z" hostname="ip-10-0-136-212" time="0.023">
+  <properties/>
+  <testcase name="aSmallerValidResponseRangeCanContinueWithoutMixingOffsets" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.002"/>
+  <testcase name="everySavedBlockMustFitItsOwnBoundsAndTheDocument" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.0"/>
+  <testcase name="aTruncatedDocumentCannotKeepItsRecordedProgress" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.002"/>
+  <testcase name="weakTagsWithoutAHashUseAWholeResponseAndNeverRetryItsSuffix" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.001"/>
+  <testcase name="aCancelledProbeDoesNotOpenAnotherConnection" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.0"/>
+  <testcase name="malformedContentRangesAreRejected" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.0"/>
+  <testcase name="aWholeResponseCannotOutgrowTheProbedFile" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.001"/>
+  <testcase name="anExpectedHashStillAllowsUnvalidatedRanges" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.003"/>
+  <testcase name="validPartialBytesAreStillResumed" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.001"/>
+  <testcase name="equalWeakTagsRestartWithoutAnExpectedHash" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.001"/>
+  <testcase name="transferCanStopBeforeResponseHeaders" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.005"/>
+  <testcase name="redirectedProbeCanStopBeforeResponseHeaders" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.003"/>
+  <testcase name="aHashCannotSilentlyIgnoreMissingBytes" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.0"/>
+  <testcase name="initialProbeCanStopBeforeResponseHeaders" classname="app.wifianalyzer.core.DownloaderReliabilityTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

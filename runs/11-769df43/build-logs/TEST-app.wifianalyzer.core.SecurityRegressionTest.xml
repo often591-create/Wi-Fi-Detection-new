@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.SecurityRegressionTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-10T22:09:41.570Z" hostname="ip-10-0-136-212" time="0.0">
+  <properties/>
+  <testcase name="ordinaryPasswordAndEnterpriseModesKeepTheirClassification" classname="app.wifianalyzer.core.SecurityRegressionTest" time="0.0"/>
+  <testcase name="androidRsnOweIsEnhancedOpenNotWpa2" classname="app.wifianalyzer.core.SecurityRegressionTest" time="0.0"/>
+  <testcase name="oweTransitionExplainsTheUnencryptedCompatibilityOption" classname="app.wifianalyzer.core.SecurityRegressionTest" time="0.0"/>
+  <testcase name="aLegitimateOpenOwePairIsNotCalledAPasswordMismatch" classname="app.wifianalyzer.core.SecurityRegressionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.ui.view.HeatmapGeometryTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-10T22:09:42.013Z" hostname="ip-10-0-136-212" time="0.004">
+  <properties/>
+  <testcase name="thinViewFramesCannotCreateUnboundedHeatLayers" classname="app.wifianalyzer.ui.view.HeatmapGeometryTest" time="0.003"/>
+  <testcase name="scaleBarAndLabelAgreeForSmallPlans" classname="app.wifianalyzer.ui.view.HeatmapGeometryTest" time="0.001"/>
+  <testcase name="thinImportedPlansCannotCreateZeroOrHugeExportBitmaps" classname="app.wifianalyzer.ui.view.HeatmapGeometryTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

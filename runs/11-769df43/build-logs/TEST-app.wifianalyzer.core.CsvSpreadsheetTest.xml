@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.CsvSpreadsheetTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-10T22:09:37.628Z" hostname="ip-10-0-136-212" time="0.004">
+  <properties/>
+  <testcase name="explicitTextColumnsNeutralizeAsciiAndFullWidthFormulaLeaders" classname="app.wifianalyzer.core.CsvSpreadsheetTest" time="0.001"/>
+  <testcase name="rawCsvAndSignedNumericColumnsAreUnchanged" classname="app.wifianalyzer.core.CsvSpreadsheetTest" time="0.001"/>
+  <testcase name="ordinaryTextAndCsvQuotingKeepTheOriginalContent" classname="app.wifianalyzer.core.CsvSpreadsheetTest" time="0.0"/>
+  <testcase name="formulaLeadersCannotHideBehindWhitespaceControlsOrTextEscapes" classname="app.wifianalyzer.core.CsvSpreadsheetTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
