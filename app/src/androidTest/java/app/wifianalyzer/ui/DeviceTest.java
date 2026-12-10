@@ -415,14 +415,28 @@ public class DeviceTest {
             for (int n; (n = z.read(buf)) > 0; ) b.write(buf, 0, n);
             db = b.toByteArray();
         }
-        File tricky = zip("tricky.zip", new String[]{"wifianalyzer.db", "plans/../../evil.txt", "plans/sub/deep.jpg", "../evil2"},
-                new byte[][]{db, {1}, {2}, {3}});
+        // A subfolder inside plans/ is not something this app writes: it is ignored, the rest restores.
+        File nested = zip("nested.zip", new String[]{"wifianalyzer.db", "plans/sub/deep.jpg"}, new byte[][]{db, {2}});
         Store.deleteSession(ctx, id);
-        assertTrue(Backup.restore(ctx, Uri.fromFile(tricky)));
+        assertTrue(Backup.restore(ctx, Uri.fromFile(nested)));
+        assertNotNull(Store.session(ctx, id));
+        assertFalse(new File(Backup.plans(ctx), "sub").exists());
+        // Path-traversal names: Android 14+ refuses such a zip outright, older versions skip those entries.
+        // Either way nothing may land outside the app's own folders.
+        File tricky = zip("tricky.zip", new String[]{"wifianalyzer.db", "plans/../../evil.txt", "../evil2"},
+                new byte[][]{db, {1}, {3}});
+        Store.deleteSession(ctx, id);
+        boolean restored = Backup.restore(ctx, Uri.fromFile(tricky));
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            assertFalse(restored);
+            assertTrue(Store.session(ctx, id) == null);   // refused: the data is exactly as it was
+            assertTrue(Backup.restore(ctx, Uri.fromFile(nested)));
+        } else {
+            assertTrue(restored);
+        }
         assertNotNull(Store.session(ctx, id));
         assertFalse(new File(ctx.getFilesDir(), "evil.txt").exists());
         assertFalse(new File(ctx.getFilesDir().getParentFile(), "evil2").exists());
-        assertFalse(new File(Backup.plans(ctx), "sub").exists());
         File dir = ctx.getDatabasePath(Db.NAME).getParentFile();
         assertFalse(new File(dir, Db.NAME + ".restore").exists());
         assertFalse(new File(dir, Db.NAME + ".undo").exists());
