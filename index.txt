@@ -8,3 +8,4 @@ runs/6-4ea93e5 fix/comprehensive-reliability-20261210 build=success emulator=fai
 runs/7-6defea0 fix/comprehensive-reliability-20261210 build=success emulator=success
 runs/8-c12ebdd fix/comprehensive-reliability-20261210 build=success emulator=success
 runs/9-56f190a main build=success emulator=success
+runs/10-4658478 fix/reliability-followup-20261211 build=success emulator=failure

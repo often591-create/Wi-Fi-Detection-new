@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.MtuTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-10T21:54:56.479Z" hostname="runnervmdxvd2" time="0.004">
+  <properties/>
+  <testcase name="classifiesPingOutput" classname="app.wifianalyzer.core.MtuTest" time="0.001"/>
+  <testcase name="silentHostGivesNoAnswer" classname="app.wifianalyzer.core.MtuTest" time="0.001"/>
+  <testcase name="oneLostPacketDoesNotLowerTheResult" classname="app.wifianalyzer.core.MtuTest" time="0.001"/>
+  <testcase name="findsTheLimit" classname="app.wifianalyzer.core.MtuTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

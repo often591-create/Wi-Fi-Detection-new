@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.net.SpeedEndpointTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-10T21:54:56.506Z" hostname="runnervmdxvd2" time="0.411">
+  <properties/>
+  <testcase name="malformedBaseUrlsFailBeforeAnyNetworkProbe" classname="app.wifianalyzer.net.SpeedEndpointTest" time="0.001"/>
+  <testcase name="aReachableCustomPortPassesIdleLatencyInsteadOfProbing443" classname="app.wifianalyzer.net.SpeedEndpointTest" time="0.409"/>
+  <testcase name="tcpAndHttpUseTheConfiguredSchemeAndPort" classname="app.wifianalyzer.net.SpeedEndpointTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

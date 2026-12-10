@@ -1,0 +1,4 @@
+total 2512
+-rw-r--r-- 1 runner runner  332672 Dec 10 21:55 WiFiAnalyzer.apk
+-rw-r--r-- 1 runner runner 1748373 Dec 10 21:55 app-debug-androidTest.apk
+-rw-r--r-- 1 runner runner  483618 Dec 10 21:55 app-debug.apk
