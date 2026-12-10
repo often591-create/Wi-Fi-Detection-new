@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.CompareTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:07:07.822Z" hostname="ip-10-0-135-132" time="0.01">
+  <properties/>
+  <testcase name="fastWifiContradictsASharedLineBottleneck" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="missingUploadOrProbeCannotClaimBothGood" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="bufferbloat" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="goodOnBoth" classname="app.wifianalyzer.core.CompareTest" time="0.001"/>
+  <testcase name="addressKinds" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="reachabilityWithoutThroughputIsIncomplete" classname="app.wifianalyzer.core.CompareTest" time="0.002"/>
+  <testcase name="wifiIsTheBottleneck" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="lineIsSlowOnBoth" classname="app.wifianalyzer.core.CompareTest" time="0.001"/>
+  <testcase name="hundredMegabitCable" classname="app.wifianalyzer.core.CompareTest" time="0.001"/>
+  <testcase name="downLegs" classname="app.wifianalyzer.core.CompareTest" time="0.0"/>
+  <testcase name="lineLagShowsOnTheCable" classname="app.wifianalyzer.core.CompareTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

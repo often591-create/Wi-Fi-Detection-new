@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.NetKeyTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:07:11.728Z" hostname="ip-10-0-135-132" time="0.001">
+  <properties/>
+  <testcase name="hiddenNameFallsBackToTheAccessPoint" classname="app.wifianalyzer.core.NetKeyTest" time="0.0"/>
+  <testcase name="sameNetworkOnAnotherAccessPointKeepsItsList" classname="app.wifianalyzer.core.NetKeyTest" time="0.001"/>
+  <testcase name="sameBrandSameRouterAddressAreDifferentNetworks" classname="app.wifianalyzer.core.NetKeyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

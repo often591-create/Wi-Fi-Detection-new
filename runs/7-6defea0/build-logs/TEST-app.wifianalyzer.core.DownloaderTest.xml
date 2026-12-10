@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.DownloaderTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-10T15:07:07.976Z" hostname="ip-10-0-135-132" time="3.735">
+  <properties/>
+  <testcase name="resumeNeedsProofTheFileIsTheSame" classname="app.wifianalyzer.core.DownloaderTest" time="0.0"/>
+  <testcase name="resumesAfterStop" classname="app.wifianalyzer.core.DownloaderTest" time="0.298"/>
+  <testcase name="names" classname="app.wifianalyzer.core.DownloaderTest" time="0.001"/>
+  <testcase name="serverWithoutRanges" classname="app.wifianalyzer.core.DownloaderTest" time="0.024"/>
+  <testcase name="changedFileIsNotMixed" classname="app.wifianalyzer.core.DownloaderTest" time="0.081"/>
+  <testcase name="downloadsAcrossRedirectsAndDrops" classname="app.wifianalyzer.core.DownloaderTest" time="3.328"/>
+  <testcase name="rejectsPagesAndErrors" classname="app.wifianalyzer.core.DownloaderTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
