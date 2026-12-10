@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.CellSinrTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-10T22:20:10.389Z" hostname="ip-10-0-133-29" time="0.001">
+  <properties/>
+  <testcase name="androidEightThroughTenAlwaysUseTenthsOfADb" classname="app.wifianalyzer.core.CellSinrTest" time="0.0"/>
+  <testcase name="unavailableAndOutOfContractValuesStayUnknown" classname="app.wifianalyzer.core.CellSinrTest" time="0.0"/>
+  <testcase name="androidElevenAndLaterAlreadyReturnDb" classname="app.wifianalyzer.core.CellSinrTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

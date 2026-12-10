@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.DownloadIdentityTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-10T22:20:10.446Z" hostname="ip-10-0-133-29" time="0.092">
+  <properties/>
+  <testcase name="checkpointIdentityIsRequiredEvenWhenStrongTagsMatch" classname="app.wifianalyzer.core.DownloadIdentityTest" time="0.001"/>
+  <testcase name="aPreviouslyResolvedUrlMayItselfStartRedirecting" classname="app.wifianalyzer.core.DownloadIdentityTest" time="0.051"/>
+  <testcase name="changingRedirectTargetsCannotProduceAMixedSuccessfulFile" classname="app.wifianalyzer.core.DownloadIdentityTest" time="0.01"/>
+  <testcase name="aUsableNetworkDoesNotResetTheNoProgressRecoveryBudget" classname="app.wifianalyzer.core.DownloadIdentityTest" time="0.001"/>
+  <testcase name="stableRedirectsStillDownloadTheWholeResource" classname="app.wifianalyzer.core.DownloadIdentityTest" time="0.029"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

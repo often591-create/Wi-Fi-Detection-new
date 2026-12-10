@@ -10,3 +10,4 @@ runs/8-c12ebdd fix/comprehensive-reliability-20261210 build=success emulator=suc
 runs/9-56f190a main build=success emulator=success
 runs/10-4658478 fix/reliability-followup-20261211 build=success emulator=failure
 runs/11-769df43 fix/reliability-followup-20261211 build=success emulator=success
+runs/12-8693d36 main build=success emulator=success
