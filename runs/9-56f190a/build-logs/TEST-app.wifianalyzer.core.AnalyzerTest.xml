@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.wifianalyzer.core.AnalyzerTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-10T21:06:46.510Z" hostname="runnervmdxvd2" time="0.013">
+  <properties/>
+  <testcase name="failedProbesAreMeasuredEvidenceWhileMissingProbesAreNot" classname="app.wifianalyzer.core.AnalyzerTest" time="0.002"/>
+  <testcase name="median" classname="app.wifianalyzer.core.AnalyzerTest" time="0.0"/>
+  <testcase name="aSwitchWithoutACaughtDropIsNotAnOutage" classname="app.wifianalyzer.core.AnalyzerTest" time="0.0"/>
+  <testcase name="trafficAndSignalDoNotSubstituteForNetworkProbes" classname="app.wifianalyzer.core.AnalyzerTest" time="0.001"/>
+  <testcase name="cases" classname="app.wifianalyzer.core.AnalyzerTest" time="0.006"/>
+  <testcase name="unknownLossCannotEstablishASourceBottleneck" classname="app.wifianalyzer.core.AnalyzerTest" time="0.001"/>
+  <testcase name="slowRoamIsReported" classname="app.wifianalyzer.core.AnalyzerTest" time="0.0"/>
+  <testcase name="samplesTakenWhileTheNetworkChangedAreLeftOut" classname="app.wifianalyzer.core.AnalyzerTest" time="0.001"/>
+  <testcase name="dropsAndSilentRouter" classname="app.wifianalyzer.core.AnalyzerTest" time="0.0"/>
+  <testcase name="gatewayOnlyAndTooFewValidProbesAreIncomplete" classname="app.wifianalyzer.core.AnalyzerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
